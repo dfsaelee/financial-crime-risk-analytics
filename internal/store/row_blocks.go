@@ -132,8 +132,9 @@ func (b rowBlocks) mergeAndUpsert(ctx context.Context, tx pgx.Tx, source string)
 		return err
 	}
 	// Ascending block order keeps row-lock order consistent across concurrent publishes.
+	ids := b.sortedIDs()
 	batch := &pgx.Batch{}
-	for _, blockID := range b.sortedIDs() {
+	for _, blockID := range ids {
 		merged := *b[blockID]
 		if prev, ok := existing[blockID]; ok {
 			for i := 0; i < rowBlockBytes; i++ {
@@ -145,7 +146,14 @@ func (b rowBlocks) mergeAndUpsert(ctx context.Context, tx pgx.Tx, source string)
 			ON CONFLICT (source_sha256, block_id) DO UPDATE SET bits=EXCLUDED.bits`,
 			source, blockID, merged[:])
 	}
-	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+	br := tx.SendBatch(ctx, batch)
+	for range ids {
+		if _, err := br.Exec(); err != nil {
+			_ = br.Close()
+			return fmt.Errorf("upsert processed row blocks: %w", err)
+		}
+	}
+	if err := br.Close(); err != nil {
 		return fmt.Errorf("upsert processed row blocks: %w", err)
 	}
 	return nil

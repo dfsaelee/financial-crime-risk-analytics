@@ -157,7 +157,6 @@ func makeSyntheticDay(txDay string, rowIDs []int64) (csvBody, scoreData, alertDa
 		Version string            `json:"model_version"`
 		Drivers []json.RawMessage `json:"drivers"`
 	}
-	n := len(rowIDs)
 	// Give strictly decreasing scores in input order so ranking is unambiguous.
 	var items []item
 	for i, row := range rowIDs {
@@ -172,7 +171,6 @@ func makeSyntheticDay(txDay string, rowIDs []int64) (csvBody, scoreData, alertDa
 	if err != nil {
 		panic(err)
 	}
-	_ = n
 	return csvB.String(), scoreB.String(), string(raw)
 }
 
@@ -228,6 +226,9 @@ func TestPostgresInvestigation(t *testing.T) {
 	}
 	investigateRequest(t, api, "GET", "/alerts/9999", "", 404)
 	investigateRequest(t, api, "POST", "/alerts/9999/decisions", `{"action":"dismiss","note":"test"}`, 404)
+	if _, err := api.DB.Decide(ctx, page.Items[0].ID, "delete", "bad"); err == nil {
+		t.Fatal("expected Decide to reject invalid action")
+	}
 	investigateRequest(t, api, "POST", path, `{"action":"review","note":"Checked prior activity"}`, 200)
 	investigateRequest(t, api, "POST", path, `{"action":"review","note":"Again"}`, 409)
 	investigateRequest(t, api, "POST", path, `{"action":"escalate","note":"Needs a second look"}`, 200)
@@ -511,21 +512,48 @@ func TestPostgresConcurrentReplays(t *testing.T) {
 	}
 }
 
+func TestPostgresBadManifestFailsBeforeScoring(t *testing.T) {
+	api, _, _, _ := postgresAPI(t)
+	api.Package = t.TempDir() // no manifest.json
+	api.score = func(context.Context, string, string, string, string) (Summary, error) {
+		t.Fatal("scorer should not run when manifest is missing")
+		return Summary{}, nil
+	}
+	res := request(t, api, "POST", "/replay", header+first+second)
+	if res.Code != http.StatusInternalServerError || !strings.Contains(res.Body.String(), "invalid model manifest") {
+		t.Fatalf("got %d %q", res.Code, res.Body.String())
+	}
+	assertNoStagingLeft(t, api.Store, strings.Repeat("a", 64))
+}
+
 func TestPostgresRefusesOldSchema(t *testing.T) {
-	dsn, admin, _, _ := postgresEnv(t)
-	ctx := context.Background()
-	if _, err := admin.Exec(ctx, "CREATE TABLE transactions (id int)"); err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name      string
+		ddl       string
+		wantAlert bool
+	}{
+		{"transactions table", "CREATE TABLE transactions (id int)", false},
+		{"scores table", "CREATE TABLE scores (id int)", false},
+		{"old alerts table", "CREATE TABLE alerts (id bigint PRIMARY KEY, run_id bigint, source_row bigint, rank int, context jsonb)", true},
 	}
-	if _, err := store.Open(ctx, dsn); !errors.Is(err, store.ErrOldSchema) {
-		t.Fatalf("expected ErrOldSchema, got %v", err)
-	}
-	var hasAlerts bool
-	if err := admin.QueryRow(ctx, "SELECT to_regclass('alerts') IS NOT NULL").Scan(&hasAlerts); err != nil {
-		t.Fatal(err)
-	}
-	if hasAlerts {
-		t.Fatal("store.Open created alerts table on an old schema")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dsn, admin, _, _ := postgresEnv(t)
+			ctx := context.Background()
+			if _, err := admin.Exec(ctx, tc.ddl); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Open(ctx, dsn); !errors.Is(err, store.ErrOldSchema) {
+				t.Fatalf("expected ErrOldSchema, got %v", err)
+			}
+			var hasAlerts bool
+			if err := admin.QueryRow(ctx, "SELECT to_regclass('alerts') IS NOT NULL").Scan(&hasAlerts); err != nil {
+				t.Fatal(err)
+			}
+			if hasAlerts != tc.wantAlert {
+				t.Fatalf("hasAlerts=%v, want %v", hasAlerts, tc.wantAlert)
+			}
+		})
 	}
 }
 

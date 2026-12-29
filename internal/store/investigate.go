@@ -114,7 +114,10 @@ type Outcome struct {
 }
 
 func (s *Store) Decide(ctx context.Context, id int64, action, note string) (Outcome, error) {
-	next := map[string]string{"review": "reviewed", "dismiss": "dismissed", "escalate": "escalated"}[action]
+	next, ok := map[string]string{"review": "reviewed", "dismiss": "dismissed", "escalate": "escalated"}[action]
+	if !ok {
+		return Outcome{}, errors.New("invalid decision action")
+	}
 	outcome := Outcome{Status: next, Decision: Decision{Action: action, Note: note, Actor: "local-demo"}}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var current string

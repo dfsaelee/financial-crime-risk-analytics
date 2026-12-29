@@ -15,7 +15,7 @@ python -m pip install -r scorer/flow-v1/requirements.txt
 createdb queue_demo
 ```
 
-The trained model (`scorer/flow-v1/model.joblib`) is not in Git. Place the trusted artifact there. Its SHA-256 is checked against `scorer/flow-v1/manifest.json` when the API starts.
+The trained model (`scorer/flow-v1/model.joblib`) is not in Git. Place the trusted artifact there. Its SHA-256 is checked against `scorer/flow-v1/manifest.json` when scoring runs.
 
 ## Run
 

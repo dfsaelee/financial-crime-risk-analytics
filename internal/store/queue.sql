@@ -12,8 +12,7 @@ CREATE TABLE IF NOT EXISTS replay_runs (
     status text NOT NULL CHECK (status = 'completed'),
     started_at timestamptz NOT NULL,
     completed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    UNIQUE (source_sha256, day),
-    UNIQUE (id, source_sha256)
+    UNIQUE (source_sha256, day)
 );
 
 CREATE TABLE IF NOT EXISTS alerts (

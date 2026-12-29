@@ -48,7 +48,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 			return err
 		}
 		// CREATE TABLE IF NOT EXISTS would keep an old alerts table without the payment columns.
-		old, err := relationExists(ctx, tx, "transactions")
+		old, err := hasOldSchema(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -63,6 +63,24 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		return nil, fmt.Errorf("initialize review schema: %w", err)
 	}
 	return &Store{pool: pool}, nil
+}
+
+func hasOldSchema(ctx context.Context, tx pgx.Tx) (bool, error) {
+	for _, table := range []string{"transactions", "scores"} {
+		exists, err := relationExists(ctx, tx, table)
+		if err != nil || exists {
+			return exists, err
+		}
+	}
+	hasAlerts, err := relationExists(ctx, tx, "alerts")
+	if err != nil || !hasAlerts {
+		return false, err
+	}
+	var cols int
+	err = tx.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'alerts'
+		  AND column_name IN ('score', 'received')`).Scan(&cols)
+	return cols < 2, err
 }
 
 func relationExists(ctx context.Context, tx pgx.Tx, name string) (bool, error) {

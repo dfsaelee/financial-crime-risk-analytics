@@ -81,11 +81,45 @@ func TestBadInput(t *testing.T) {
 		header + first + strings.Replace(first, "200", "201", 1),
 		strings.Replace(header, "format", "label", 1) + first,
 		header + strings.Replace(first, "200", "-1", 1),
+		header + strings.Replace(first, "1:A", "badaccount", 1),
+		header + strings.Replace(first, "1:A", "01:A", 1),
+		header + strings.Replace(first, "1:A", "1:", 1),
+		header + strings.Replace(first, "44,", "+44,", 1),
+		header + strings.Replace(first, "44,", "044,", 1),
+		header + strings.Replace(first, ",200,", ",+200,", 1),
+		header + strings.Replace(first, ",200,", ",0200,", 1),
 	} {
 		api := &API{Store: t.TempDir()}
 		got := request(t, api, "POST", "/replay", body)
 		if got.Code != http.StatusBadRequest {
 			t.Fatal(got.Code, got.Body)
+		}
+	}
+}
+
+func TestOnValidatedFailureReturns502(t *testing.T) {
+	storeDir := t.TempDir()
+	api := &API{
+		Store: storeDir,
+		score: scorer(t, scores, alerts),
+		onValidated: func(string, string, Summary) error {
+			return errors.New("parity check failed")
+		},
+	}
+	got := request(t, api, "POST", "/replay", header+first+second)
+	if got.Code != http.StatusBadGateway || !strings.Contains(got.Body.String(), "post-validation check failed") {
+		t.Fatalf("got %d %q", got.Code, got.Body.String())
+	}
+	if request(t, api, "GET", "/alerts", "").Code != http.StatusNotFound {
+		t.Fatal("failed post-validation check published queue")
+	}
+	entries, err := os.ReadDir(filepath.Join(storeDir, strings.Repeat("a", 64)))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".replay-") {
+			t.Fatalf("leftover staging directory: %s", entry.Name())
 		}
 	}
 }

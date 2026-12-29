@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,26 @@ import (
 )
 
 const version = "flow-v1"
+
+var accountPattern = regexp.MustCompile(`^(?:0|[1-9][0-9]*):[^:\s]+$`)
+
+func isCanonicalUint(s string) bool {
+	if s == "" {
+		return false
+	}
+	if s == "0" {
+		return true
+	}
+	if s[0] < '1' || s[0] > '9' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 type Summary struct {
 	Rows      int    `json:"rows"`
@@ -111,6 +132,7 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	var manifest store.Run
 	if a.DB != nil {
 		if a.completed(w, r.Context(), source, day, digest) {
 			return
@@ -118,6 +140,12 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 		// Fast-fail cross-day duplicate rows before invoking Python; Publish rechecks under lock.
 		if err := a.DB.HasRowOverlap(r.Context(), source, input); err != nil {
 			storeError(w, err)
+			return
+		}
+		// Validate manifest before running Python so a bad package fails immediately with a clear message.
+		manifest, err = a.runMetadata(source, day, Summary{InputSHA: digest}, started)
+		if err != nil {
+			http.Error(w, "invalid model manifest: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 	} else if saved, err := os.ReadFile(filepath.Join(dir, "summary.json")); err == nil {
@@ -168,10 +196,11 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 		for i, item := range top {
 			selected[i] = store.SelectedScore{Row: item.row, Score: item.score}
 		}
-		run, err := a.runMetadata(source, day, summary, started)
-		if err == nil {
-			err = a.DB.Publish(ctx, run, input, output, selected)
-		}
+		manifest.Version = summary.Version
+		manifest.Rows = summary.Rows
+		manifest.Reviews = summary.Reviews
+		manifest.PeakBytes = summary.PeakBytes
+		err = a.DB.Publish(ctx, manifest, input, output, selected)
 		if errors.Is(err, store.ErrRowConflict) {
 			storeError(w, err)
 			return
@@ -309,6 +338,9 @@ func ingest(body io.Reader, path, day string) (map[int64]event, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
+		if !isCanonicalUint(record[0]) {
+			return nil, "", errors.New("invalid row ID")
+		}
 		row, e := strconv.ParseInt(record[0], 10, 64)
 		if e != nil || row < 0 {
 			return nil, "", errors.New("invalid row ID")
@@ -317,12 +349,18 @@ func ingest(body io.Reader, path, day string) (map[int64]event, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
+		if !accountPattern.MatchString(record[2]) || !accountPattern.MatchString(record[3]) {
+			return nil, "", errors.New("expected normalized bank:account")
+		}
 		for _, field := range record[2:] {
 			if strings.TrimSpace(field) == "" || strings.ContainsAny(field, ",\r\n") {
 				return nil, "", errors.New("empty or malformed field")
 			}
 		}
 		for _, field := range record[5:7] {
+			if !isCanonicalUint(field) {
+				return nil, "", errors.New("invalid amount in millionths")
+			}
 			if value, err := strconv.ParseInt(field, 10, 64); err != nil || value < 0 {
 				return nil, "", errors.New("invalid amount in millionths")
 			}

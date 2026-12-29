@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"financial-crime-risk-analytics/internal/replay"
@@ -46,8 +49,27 @@ func main() {
 		return &replay.API{Store: *directory, Python: *python, Package: *script, DB: db}
 	}
 	if *fixture == "" {
-		server := http.Server{Addr: "127.0.0.1:8080", Handler: handler(), ReadHeaderTimeout: 5 * time.Second}
-		log.Fatal(server.ListenAndServe())
+		server := &http.Server{Addr: "127.0.0.1:8080", Handler: handler(), ReadHeaderTimeout: 5 * time.Second}
+		sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- server.ListenAndServe()
+		}()
+		select {
+		case err := <-errCh:
+			if !errors.Is(err, http.ErrServerClosed) {
+				log.Fatal(err)
+			}
+		case <-sigCtx.Done():
+			log.Print("shutting down review API")
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			if err := server.Shutdown(shutdownCtx); err != nil {
+				log.Printf("shutdown error: %v", err)
+			}
+		}
+		return
 	}
 	if *day == "" || *source == "" || *alerts == "" {
 		log.Fatal("fixture mode requires -day, -source-sha256 and -alerts")
