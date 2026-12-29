@@ -1,0 +1,2 @@
+/scorer/flow-v1/score_day.py text eol=lf
+/scorer/flow-v1/runtime/*.py text eol=lf

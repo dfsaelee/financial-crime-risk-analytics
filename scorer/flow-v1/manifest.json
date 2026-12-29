@@ -1,0 +1,92 @@
+{
+  "version": "flow-v1",
+  "model_sha256": "b786548c49e6df8ccd04a4b15890e9a0c0f15ef97ce394e4d8c5d8ba0cb7ca48",
+  "source_artifact_sha256": "5edb5107fa601edc197cdc0b88e27e10eda816cfaa9cd48059ff77c2dff92007",
+  "source_component": "candidate",
+  "training_source_sha256": "b19d39f515523373f991b689c07e11e7b0b95c17a2c27a87d91584ae16c5b040",
+  "training_dates": [
+    "2022-09-01",
+    "2022-09-06"
+  ],
+  "features": [
+    "amount_percentile",
+    "log_amount_vs_median",
+    "unknown_currency",
+    "self_transfer",
+    "format_ACH",
+    "format_Bitcoin",
+    "format_Cash",
+    "format_Cheque",
+    "format_Credit Card",
+    "format_Reinvestment",
+    "format_Wire",
+    "sender_sent",
+    "sender_received",
+    "recipient_received",
+    "recipient_sent",
+    "sender_recipients",
+    "recipient_senders",
+    "prior_pair_count",
+    "between_banks",
+    "currency_change",
+    "whole_units",
+    "hour",
+    "sender_in_60m",
+    "sender_out_60m",
+    "recipient_in_60m",
+    "recipient_out_60m",
+    "minutes_since_inbound",
+    "minutes_since_outbound",
+    "vs_sender_paid",
+    "vs_recipient_received",
+    "vs_sender_inbound",
+    "sender_inbound_match",
+    "sender_paid_repeat",
+    "recipient_received_repeat"
+  ],
+  "python": "3.12.3",
+  "dependencies": {
+    "numpy": "2.4.0",
+    "scipy": "1.16.3",
+    "scikit-learn": "1.8.0",
+    "joblib": "1.5.3",
+    "threadpoolctl": "3.6.0",
+    "pandas": "2.3.3"
+  },
+  "policy": {
+    "capacity_per_calendar_day": 100,
+    "carryover": false,
+    "score_floor": null,
+    "order": [
+      "score descending",
+      "timestamp ascending",
+      "row ascending"
+    ]
+  },
+  "input": {
+    "columns": [
+      "row",
+      "time",
+      "sender",
+      "recipient",
+      "currency",
+      "amount",
+      "received",
+      "receiving_currency",
+      "format"
+    ],
+    "identity": "source SHA-256 and original zero-based row",
+    "timestamp": "YYYY-MM-DD HH:MM, source clock, no timezone",
+    "accounts": "normalized bank:account",
+    "amounts": "integer millionths"
+  },
+  "history": "Strictly earlier minutes of the same day. Self-transfers do not update history.",
+  "unknown_currency": "percentile 0.5, log difference 0, unknown flag 1",
+  "unknown_format": "all payment-format flags zero",
+  "code_sha256": {
+    "score_day.py": "0a846c308ffe3fe04a176af8e43dfb9f640c3c61073dbbc734711486ea0136ae",
+    "runtime/base_features.py": "d45b8e2e4d49a6c86fc4b26ce866615c4f56672368616e8b9b41ccd6f09548c3",
+    "runtime/flow_features.py": "cf3cbc8ec452a4511523bf567da55085559f35faa425954b9e8aae0de4abbf6a",
+    "runtime/inference.py": "5ed91864499f843e1835540cd6a4ef6d3ddf92d5dabb623945855dd642248cb3"
+  }
+}

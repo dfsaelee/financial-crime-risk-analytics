@@ -1,3 +1,6 @@
 /docs/
 /data/
 __pycache__/
+/scorer/flow-v1/model.joblib
+/scripts/
+/tests/

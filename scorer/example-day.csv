@@ -1,0 +1,4 @@
+row,time,sender,recipient,currency,amount,received,receiving_currency,format
+0,2022-09-11 09:00,1:A,2:B,USD,1000000,1000000,USD,ACH
+1,2022-09-11 09:01,2:B,3:C,USD,750000,750000,USD,ACH
+2,2022-09-11 09:02,2:B,4:D,USD,250000,250000,USD,Wire
