@@ -17,7 +17,7 @@ func storeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, store.ErrConflict):
+	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrRowConflict):
 		http.Error(w, err.Error(), http.StatusConflict)
 	default:
 		http.Error(w, "database operation failed", http.StatusInternalServerError)

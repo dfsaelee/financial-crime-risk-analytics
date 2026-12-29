@@ -4,14 +4,12 @@ package store
 import (
 	"context"
 	_ "embed"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"math"
 	"os"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -19,12 +17,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-//go:embed migrations/001_queue.sql
+//go:embed queue.sql
 var schema string
 
+const (
+	// Single-arg schema lock; two-arg (sourceLockClass, sourceKey) locks use a separate PostgreSQL namespace.
+	schemaLockID    int64 = 720013
+	sourceLockClass int32 = 720014
+)
+
 var (
-	ErrConflict = errors.New("conflicting replay or decision")
-	ErrNotFound = errors.New("alert or replay not found")
+	ErrConflict    = errors.New("conflicting replay or decision")
+	ErrRowConflict = errors.New("source row already processed on another day")
+	ErrNotFound    = errors.New("alert or replay not found")
+	ErrOldSchema   = errors.New("database has the old full-day schema (transactions/scores); drop and recreate it, then replay")
 )
 
 type Store struct {
@@ -36,12 +42,20 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Serialize schema creation if two local servers start at once.
+	// Serialize schema initialization if two local servers start at once.
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(720013)"); err != nil {
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", schemaLockID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, schema)
+		// CREATE TABLE IF NOT EXISTS would keep an old alerts table without the payment columns.
+		old, err := relationExists(ctx, tx, "transactions")
+		if err != nil {
+			return err
+		}
+		if old {
+			return ErrOldSchema
+		}
+		_, err = tx.Exec(ctx, schema)
 		return err
 	})
 	if err != nil {
@@ -49,6 +63,12 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		return nil, fmt.Errorf("initialize review schema: %w", err)
 	}
 	return &Store{pool: pool}, nil
+}
+
+func relationExists(ctx context.Context, tx pgx.Tx, name string) (bool, error) {
+	var exists bool
+	err := tx.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", name).Scan(&exists)
+	return exists, err
 }
 
 func (s *Store) Close() { s.pool.Close() }
@@ -59,6 +79,11 @@ type Run struct {
 	Rows, Reviews                          int
 	PeakBytes                              int64
 	Started                                time.Time
+}
+
+type SelectedScore struct {
+	Row   int64
+	Score float64
 }
 
 func (s *Store) Find(ctx context.Context, source, day string) (Run, error) {
@@ -72,10 +97,76 @@ func (s *Store) Find(ctx context.Context, source, day string) (Run, error) {
 	return run, err
 }
 
-// Publish uses the validated files as streaming COPY inputs. The run is visible only
-// after every payment, score and ranked alert has been committed.
-func (s *Store) Publish(ctx context.Context, run Run, input, output string) error {
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+// HasRowOverlap performs a read-only check before scoring so cross-day duplicate rows fail fast.
+func (s *Store) HasRowOverlap(ctx context.Context, source, input string) error {
+	blocks, _, err := scanInputCSV(input, nil)
+	if err != nil {
+		return err
+	}
+	_, err = blocks.fetchExistingAndCheck(ctx, s.pool, source)
+	return err
+}
+
+// Publish commits the run, self-contained selected alerts and processed-row bitmap atomically.
+// Unselected transactions and scores are never persisted to PostgreSQL.
+func (s *Store) Publish(ctx context.Context, run Run, input, output string, selected []SelectedScore) error {
+	if len(selected) != run.Reviews || run.Reviews < 1 || run.Reviews > 100 {
+		return errors.New("incorrect selected alert count")
+	}
+	scoreByRow := make(map[int64]float64, len(selected))
+	for _, item := range selected {
+		if item.Row < 0 || math.IsNaN(item.Score) || item.Score < 0 || item.Score > 1 {
+			return errors.New("invalid selected score")
+		}
+		if _, dup := scoreByRow[item.Row]; dup {
+			return errors.New("duplicate selected row")
+		}
+		scoreByRow[item.Row] = item.Score
+	}
+	data, err := os.ReadFile(filepath.Join(output, "alerts.json"))
+	if err != nil {
+		return err
+	}
+	var alerts []json.RawMessage
+	if err := json.Unmarshal(data, &alerts); err != nil {
+		return err
+	}
+	if len(alerts) != len(selected) {
+		return errors.New("incorrect alert count")
+	}
+	for i, raw := range alerts {
+		var item struct {
+			Row int64 `json:"row"`
+		}
+		if err := json.Unmarshal(raw, &item); err != nil || item.Row != selected[i].Row {
+			return errors.New("alert order differs from verified selection")
+		}
+	}
+	// Single streaming pass captures both the full-day bitmap and the selected payment details.
+	blocks, payments, err := scanInputCSV(input, scoreByRow)
+	if err != nil {
+		return err
+	}
+	lockKey, err := sourceLockKey(run.Source)
+	if err != nil {
+		return err
+	}
+
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1, $2)", sourceLockClass, lockKey); err != nil {
+			return err
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM replay_runs WHERE source_sha256=$1 AND day=$2::date)`,
+			run.Source, run.Day).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return ErrConflict
+		}
+		if err := blocks.mergeAndUpsert(ctx, tx, run.Source); err != nil {
+			return err
+		}
 		var id int64
 		err := tx.QueryRow(ctx, `INSERT INTO replay_runs
             (source_sha256,day,input_sha256,model_version,model_sha256,policy,transaction_count,
@@ -86,70 +177,15 @@ func (s *Store) Publish(ctx context.Context, run Run, input, output string) erro
 		if err != nil {
 			return err
 		}
-		err = copyCSV(ctx, tx, input, "transactions",
-			[]string{"run_id", "source_sha256", "source_row", "event_time", "sender", "recipient", "currency",
-				"amount", "received", "receiving_currency", "format"}, run.Rows,
-			func(fields []string) ([]any, error) {
-				if len(fields) != 9 {
-					return nil, errors.New("invalid transaction")
-				}
-				row, err := strconv.ParseInt(fields[0], 10, 64)
-				if err != nil {
-					return nil, err
-				}
-				at, err := time.Parse("2006-01-02 15:04", fields[1])
-				if err != nil {
-					return nil, err
-				}
-				amount, err := strconv.ParseInt(fields[5], 10, 64)
-				if err != nil {
-					return nil, err
-				}
-				received, err := strconv.ParseInt(fields[6], 10, 64)
-				if err != nil {
-					return nil, err
-				}
-				return []any{id, run.Source, row, at, fields[2], fields[3], fields[4], amount, received, fields[7], fields[8]}, nil
-			})
-		if err != nil {
-			return err
-		}
-		err = copyCSV(ctx, tx, filepath.Join(output, "scores.csv"), "scores",
-			[]string{"run_id", "source_row", "score"}, run.Rows,
-			func(fields []string) ([]any, error) {
-				if len(fields) != 4 {
-					return nil, errors.New("invalid score")
-				}
-				row, err := strconv.ParseInt(fields[0], 10, 64)
-				if err != nil {
-					return nil, err
-				}
-				value, err := strconv.ParseFloat(fields[2], 64)
-				return []any{id, row, value}, err
-			})
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(filepath.Join(output, "alerts.json"))
-		if err != nil {
-			return err
-		}
-		var alerts []json.RawMessage
-		if err := json.Unmarshal(data, &alerts); err != nil {
-			return err
-		}
-		if len(alerts) != run.Reviews {
-			return errors.New("incorrect alert count")
-		}
 		for index, raw := range alerts {
-			var item struct {
-				Row int64 `json:"row"`
-			}
-			if err := json.Unmarshal(raw, &item); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `INSERT INTO alerts(run_id,source_row,rank,context)
-                VALUES($1,$2,$3,$4)`, id, item.Row, index+1, raw); err != nil {
+			sel := selected[index]
+			pay := payments[sel.Row]
+			if _, err := tx.Exec(ctx, `INSERT INTO alerts
+                (run_id,source_row,rank,context,score,event_time,sender,recipient,currency,
+                 amount,received,receiving_currency,format)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+				id, sel.Row, index+1, raw, sel.Score, pay.eventTime, pay.sender, pay.recipient,
+				pay.currency, pay.amount, pay.received, pay.receivingCurrency, pay.format); err != nil {
 				return err
 			}
 		}
@@ -161,38 +197,6 @@ func (s *Store) Publish(ctx context.Context, run Run, input, output string) erro
 		return ErrConflict
 	}
 	return err
-}
-
-func copyCSV(ctx context.Context, tx pgx.Tx, path, table string, columns []string, expected int,
-	decode func([]string) ([]any, error)) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	reader := csv.NewReader(file)
-	reader.ReuseRecord = true
-	if _, err := reader.Read(); err != nil {
-		return err
-	}
-	rows := pgx.CopyFromFunc(func() ([]any, error) {
-		fields, err := reader.Read()
-		if err == io.EOF {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		return decode(fields)
-	})
-	n, err := tx.CopyFrom(ctx, pgx.Identifier{table}, columns, rows)
-	if err != nil {
-		return fmt.Errorf("copy %s: %w", table, err)
-	}
-	if n != int64(expected) {
-		return fmt.Errorf("incomplete %s", table)
-	}
-	return nil
 }
 
 func (s *Store) Queue(ctx context.Context, source, day string) ([]json.RawMessage, error) {

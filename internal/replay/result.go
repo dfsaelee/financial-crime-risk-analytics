@@ -19,21 +19,21 @@ type ranked struct {
 	score  float64
 }
 
-func validate(output, day string, events map[int64]event, summary Summary) error {
+func validate(output, day string, events map[int64]event, summary Summary) ([]ranked, error) {
 	if summary.Rows != len(events) || summary.Reviews != min(len(events), 100) ||
 		summary.Version != version || summary.PeakBytes < 0 {
-		return errors.New("unexpected scoring summary")
+		return nil, errors.New("unexpected scoring summary")
 	}
 	file, err := os.Open(filepath.Join(output, "scores.csv"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer file.Close()
 	reader := csv.NewReader(file)
 	reader.ReuseRecord = true
 	header, err := reader.Read()
 	if err != nil || strings.Join(header, ",") != "row,time,score,model_version" {
-		return errors.New("invalid score schema")
+		return nil, errors.New("invalid score schema")
 	}
 	ordered := make([]ranked, 0, len(events))
 	for {
@@ -42,24 +42,24 @@ func validate(output, day string, events map[int64]event, summary Summary) error
 			break
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 		row, idErr := strconv.ParseInt(fields[0], 10, 64)
 		score, scoreErr := strconv.ParseFloat(fields[2], 64)
 		item, ok := events[row]
 		if idErr != nil || !ok || scoreErr != nil || math.IsNaN(score) || score < 0 ||
 			score > 1 || fields[3] != version {
-			return errors.New("invalid or duplicate score")
+			return nil, errors.New("invalid or duplicate score")
 		}
 		at, err := minute(fields[1], day)
 		if err != nil || at != item.minute {
-			return errors.New("score timestamp differs from input")
+			return nil, errors.New("score timestamp differs from input")
 		}
 		delete(events, row)
 		ordered = append(ordered, ranked{row, at, score})
 	}
 	if len(events) != 0 {
-		return errors.New("missing scores")
+		return nil, errors.New("missing scores")
 	}
 	slices.SortFunc(ordered, func(a, b ranked) int {
 		if a.score < b.score {
@@ -79,7 +79,11 @@ func validate(output, day string, events map[int64]event, summary Summary) error
 		}
 		return 0
 	})
-	return validateAlerts(filepath.Join(output, "alerts.json"), ordered[:summary.Reviews])
+	top := ordered[:summary.Reviews]
+	if err := validateAlerts(filepath.Join(output, "alerts.json"), top); err != nil {
+		return nil, err
+	}
+	return top, nil
 }
 
 func validateAlerts(path string, ordered []ranked) error {

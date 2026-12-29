@@ -15,7 +15,20 @@ python -m pip install -r requirements-ml.txt
 python -m unittest discover -s tests
 ```
 
-See `README.md` for experiment commands and dataset requirements. Full experiments can require substantial memory and disk; do not run them unnecessarily. Add application setup and test commands here when those components exist.
+For the Go API, scorer tests, and PostgreSQL integration tests (Go 1.23+, PostgreSQL with a disposable test database where your role can create schemas):
+
+```powershell
+$env:REPLAY_PACKAGE = (Resolve-Path scorer/flow-v1).Path
+$env:TEST_DATABASE_URL = 'postgres://localhost:5432/queue_test'
+go vet ./...
+go test -count=1 -v ./internal/replay ./internal/store
+go test -count=1 -v ./cmd/replay
+python -m unittest discover -s scorer/tests
+```
+
+Without `TEST_DATABASE_URL` or `REPLAY_PACKAGE`, the respective integration tests skip. If Python scorer dependencies are installed in `docs/ml-deps`, set `PYTHONPATH` to that directory. To also run the 830,143-row September 11 parity test against PostgreSQL, set `$env:FULL_FIXTURE = '1'` and run `go test -count=1 -timeout 20m -v -run TestPostgresFullFixtureParity ./internal/replay`.
+
+See `README.md` for experiment commands, API startup, and dataset requirements. Full experiments can require substantial memory and disk; do not run them unnecessarily.
 
 ## Code conventions
 

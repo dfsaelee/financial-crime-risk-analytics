@@ -49,11 +49,9 @@ type Detail struct {
 	History           []Decision      `json:"history"`
 }
 
-const fields = `a.id, r.day::text, r.source_sha256, a.source_row, a.rank, a.status, s.score,
-    r.model_version, t.event_time::text, t.amount, t.currency, t.format`
-const joins = ` FROM alerts a JOIN replay_runs r ON r.id=a.run_id
-    JOIN transactions t ON (t.run_id,t.source_row)=(a.run_id,a.source_row)
-    JOIN scores s ON (s.run_id,s.source_row)=(a.run_id,a.source_row)`
+const fields = `a.id, r.day::text, r.source_sha256, a.source_row, a.rank, a.status, a.score,
+    r.model_version, a.event_time::text, a.amount, a.currency, a.format`
+const joins = ` FROM alerts a JOIN replay_runs r ON r.id=a.run_id`
 
 func (a *Alert) destinations() []any {
 	return []any{&a.ID, &a.Day, &a.Source, &a.Row, &a.Rank, &a.Status, &a.Score, &a.Model,
@@ -92,7 +90,7 @@ func (s *Store) List(ctx context.Context, day, status string, limit, offset int)
 func (s *Store) Detail(ctx context.Context, id int64) (Detail, error) {
 	var result Detail
 	// Fetch the status and decision history in a single snapshot.
-	query := "SELECT " + fields + `, t.sender, t.recipient, t.received, t.receiving_currency,
+	query := "SELECT " + fields + `, a.sender, a.recipient, a.received, a.receiving_currency,
         a.context->'earlier_same_day', coalesce((a.context->>'sender_sent_last_hour')::int,0),
         coalesce((a.context->>'sender_received_last_hour')::int,0), a.context->'drivers',
         coalesce((SELECT jsonb_agg(jsonb_build_object('action', action, 'note', note, 'actor', actor,

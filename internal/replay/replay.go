@@ -35,12 +35,13 @@ type Summary struct {
 }
 
 type API struct {
-	DB      *store.Store
-	Store   string
-	Python  string
-	Package string
-	mu      sync.Mutex
-	score   func(context.Context, string, string, string, string) (Summary, error)
+	DB          *store.Store
+	Store       string
+	Python      string
+	Package     string
+	mu          sync.Mutex
+	score       func(context.Context, string, string, string, string) (Summary, error)
+	onValidated func(input, output string, summary Summary) error
 }
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -114,6 +115,11 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 		if a.completed(w, r.Context(), source, day, digest) {
 			return
 		}
+		// Fast-fail cross-day duplicate rows before invoking Python; Publish rechecks under lock.
+		if err := a.DB.HasRowOverlap(r.Context(), source, input); err != nil {
+			storeError(w, err)
+			return
+		}
 	} else if saved, err := os.ReadFile(filepath.Join(dir, "summary.json")); err == nil {
 		var summary Summary
 		if json.Unmarshal(saved, &summary) != nil || summary.Version != version {
@@ -144,16 +150,31 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 		http.Error(w, "scorer failed: "+err.Error(), 502)
 		return
 	}
-	if err := validate(output, day, events, summary); err != nil {
+	top, err := validate(output, day, events, summary)
+	if err != nil {
 		http.Error(w, "invalid scorer output: "+err.Error(), 502)
 		return
 	}
 	summary.InputSHA = digest
 	summary.Cached = false
+	if a.onValidated != nil {
+		if err := a.onValidated(input, output, summary); err != nil {
+			http.Error(w, "post-validation check failed: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+	}
 	if a.DB != nil {
+		selected := make([]store.SelectedScore, len(top))
+		for i, item := range top {
+			selected[i] = store.SelectedScore{Row: item.row, Score: item.score}
+		}
 		run, err := a.runMetadata(source, day, summary, started)
 		if err == nil {
-			err = a.DB.Publish(ctx, run, input, output)
+			err = a.DB.Publish(ctx, run, input, output, selected)
+		}
+		if errors.Is(err, store.ErrRowConflict) {
+			storeError(w, err)
+			return
 		}
 		if errors.Is(err, store.ErrConflict) && a.completed(w, ctx, source, day, digest) {
 			return

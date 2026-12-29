@@ -16,10 +16,14 @@ CREATE TABLE IF NOT EXISTS replay_runs (
     UNIQUE (id, source_sha256)
 );
 
-CREATE TABLE IF NOT EXISTS transactions (
+CREATE TABLE IF NOT EXISTS alerts (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     run_id bigint NOT NULL,
-    source_sha256 text NOT NULL,
     source_row bigint NOT NULL CHECK (source_row >= 0),
+    rank integer NOT NULL CHECK (rank BETWEEN 1 AND 100),
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed','dismissed','escalated')),
+    context jsonb NOT NULL,
+    score double precision NOT NULL CHECK (score BETWEEN 0 AND 1),
     event_time timestamp NOT NULL,
     sender text NOT NULL,
     recipient text NOT NULL,
@@ -28,29 +32,9 @@ CREATE TABLE IF NOT EXISTS transactions (
     received bigint NOT NULL CHECK (received >= 0),
     receiving_currency text NOT NULL,
     format text NOT NULL,
-    PRIMARY KEY (run_id, source_row),
-    UNIQUE (source_sha256, source_row),
-    FOREIGN KEY (run_id, source_sha256) REFERENCES replay_runs(id, source_sha256)
-);
-
-CREATE TABLE IF NOT EXISTS scores (
-    run_id bigint NOT NULL,
-    source_row bigint NOT NULL,
-    score double precision NOT NULL CHECK (score BETWEEN 0 AND 1),
-    PRIMARY KEY (run_id, source_row),
-    FOREIGN KEY (run_id, source_row) REFERENCES transactions(run_id, source_row)
-);
-
-CREATE TABLE IF NOT EXISTS alerts (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    run_id bigint NOT NULL,
-    source_row bigint NOT NULL,
-    rank integer NOT NULL CHECK (rank BETWEEN 1 AND 100),
-    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed','dismissed','escalated')),
-    context jsonb NOT NULL,
     UNIQUE (run_id, rank),
     UNIQUE (run_id, source_row),
-    FOREIGN KEY (run_id, source_row) REFERENCES scores(run_id, source_row)
+    FOREIGN KEY (run_id) REFERENCES replay_runs(id)
 );
 
 CREATE TABLE IF NOT EXISTS decisions (
@@ -61,4 +45,11 @@ CREATE TABLE IF NOT EXISTS decisions (
     actor text NOT NULL,
     decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (alert_id, action)
+);
+
+CREATE TABLE IF NOT EXISTS processed_row_blocks (
+    source_sha256 text NOT NULL,
+    block_id bigint NOT NULL CHECK (block_id >= 0),
+    bits bytea NOT NULL CHECK (octet_length(bits) = 512),
+    PRIMARY KEY (source_sha256, block_id)
 );
