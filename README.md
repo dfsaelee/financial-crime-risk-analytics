@@ -7,6 +7,7 @@ A portfolio project on prioritizing transaction alerts for a bank with limited i
 - Go 1.23+
 - Python 3.12
 - PostgreSQL
+- Node 22.13+ (for the UI)
 
 ## Setup
 
@@ -40,6 +41,18 @@ Invoke-RestMethod -Method Post -Uri "$alert/decisions" -ContentType 'application
 Invoke-RestMethod $alert
 ```
 
+## Run the UI
+
+With the API running and `DATABASE_URL` set:
+
+```powershell
+cd web
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
 ## API
 
 | Endpoint | Purpose |
@@ -55,6 +68,9 @@ Invoke-RestMethod $alert
 go vet ./...
 go test ./...
 python -m unittest discover -s scorer/tests
+cd web
+npm ci
+npm test
 ```
 
 The PostgreSQL tests are skipped unless you set `TEST_DATABASE_URL` to a disposable database. `REPLAY_PACKAGE` (the full path of `scorer/flow-v1`) turns on the tests that run the real scorer. See `AGENTS.md` for the full-day parity test.

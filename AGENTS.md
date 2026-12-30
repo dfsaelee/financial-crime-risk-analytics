@@ -2,7 +2,7 @@
 
 ## Project overview
 
-This project explores transaction monitoring and investigation workflows using synthetic financial data. The current repository contains Python experiments and tests. The planned application uses Go for the API and workflow, PostgreSQL for persistence, React and TypeScript for the interface, and Python for model scoring.
+This project explores transaction monitoring and investigation workflows using synthetic financial data. The application uses Go for the API and workflow (`cmd/`, `internal/`), PostgreSQL for persistence, React and TypeScript for the interface (`web/`), and Python for model scoring (`scorer/`). The repository also contains the Python experiments behind the model.
 
 The implementation plan may be available at `docs/application-implementation-plan.md`. Both `docs/` and `data/` are Git-ignored and may be missing in another checkout.
 
@@ -27,6 +27,17 @@ python -m unittest discover -s scorer/tests
 ```
 
 Without `TEST_DATABASE_URL` or `REPLAY_PACKAGE`, the respective integration tests skip. If Python scorer dependencies are installed in `docs/ml-deps`, set `PYTHONPATH` to that directory. To also run the 830,143-row September 11 parity test against PostgreSQL, set `$env:FULL_FIXTURE = '1'` and run `go test -count=1 -timeout 20m -v -run TestPostgresFullFixtureParity ./internal/replay`.
+
+For the UI (Node 22.13+):
+
+```powershell
+cd web
+npm ci
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
 
 See `README.md` for experiment commands, API startup, and dataset requirements. Full experiments can require substantial memory and disk; do not run them unnecessarily.
 
