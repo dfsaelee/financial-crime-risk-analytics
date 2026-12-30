@@ -1,8 +1,15 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import './fonts.css'
+import './tokens.css'
+import './styles.css'
+import { routes } from './routes'
+
+const router = createBrowserRouter(routes)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <h1>Financial Crime Review</h1>
+    <RouterProvider router={router} />
   </StrictMode>,
 )
