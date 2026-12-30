@@ -1,0 +1,514 @@
+{
+  "dataset": "HI-Medium",
+  "firstDay": "2022-09-07",
+  "lastDay": "2022-09-16",
+  "queues": [
+    {
+      "ach": {
+        "eligible": 2408236,
+        "found": 740,
+        "missed": 18331,
+        "positives": 19071,
+        "reviewed": 1000,
+        "transactions": 2408236
+      },
+      "all": {
+        "eligible": 18886754,
+        "found": 740,
+        "missed": 21193,
+        "positives": 21933,
+        "reviewed": 1000,
+        "transactions": 18886754
+      },
+      "days": [
+        {
+          "day": "2022-09-07",
+          "eligible": 1931015,
+          "found": 71,
+          "missed": 2076,
+          "positives": 2147,
+          "reviewed": 100,
+          "transactions": 1931015
+        },
+        {
+          "day": "2022-09-08",
+          "eligible": 1930610,
+          "found": 71,
+          "missed": 2083,
+          "positives": 2154,
+          "reviewed": 100,
+          "transactions": 1930610
+        },
+        {
+          "day": "2022-09-09",
+          "eligible": 2621004,
+          "found": 69,
+          "missed": 2130,
+          "positives": 2199,
+          "reviewed": 100,
+          "transactions": 2621004
+        },
+        {
+          "day": "2022-09-10",
+          "eligible": 831874,
+          "found": 91,
+          "missed": 1990,
+          "positives": 2081,
+          "reviewed": 100,
+          "transactions": 831874
+        },
+        {
+          "day": "2022-09-11",
+          "eligible": 830143,
+          "found": 87,
+          "missed": 1879,
+          "positives": 1966,
+          "reviewed": 100,
+          "transactions": 830143
+        },
+        {
+          "day": "2022-09-12",
+          "eligible": 1930240,
+          "found": 78,
+          "missed": 2101,
+          "positives": 2179,
+          "reviewed": 100,
+          "transactions": 1930240
+        },
+        {
+          "day": "2022-09-13",
+          "eligible": 1928626,
+          "found": 74,
+          "missed": 2201,
+          "positives": 2275,
+          "reviewed": 100,
+          "transactions": 1928626
+        },
+        {
+          "day": "2022-09-14",
+          "eligible": 1930957,
+          "found": 77,
+          "missed": 2186,
+          "positives": 2263,
+          "reviewed": 100,
+          "transactions": 1930957
+        },
+        {
+          "day": "2022-09-15",
+          "eligible": 1930419,
+          "found": 72,
+          "missed": 2181,
+          "positives": 2253,
+          "reviewed": 100,
+          "transactions": 1930419
+        },
+        {
+          "day": "2022-09-16",
+          "eligible": 3021866,
+          "found": 50,
+          "missed": 2366,
+          "positives": 2416,
+          "reviewed": 100,
+          "transactions": 3021866
+        }
+      ],
+      "id": "flow",
+      "nonAch": {
+        "eligible": 16478518,
+        "found": 0,
+        "missed": 2862,
+        "positives": 2862,
+        "reviewed": 0,
+        "transactions": 16478518
+      }
+    },
+    {
+      "ach": {
+        "eligible": 2408236,
+        "found": 438,
+        "missed": 18633,
+        "positives": 19071,
+        "reviewed": 1000,
+        "transactions": 2408236
+      },
+      "all": {
+        "eligible": 18886754,
+        "found": 438,
+        "missed": 21495,
+        "positives": 21933,
+        "reviewed": 1000,
+        "transactions": 18886754
+      },
+      "days": [
+        {
+          "day": "2022-09-07",
+          "eligible": 1931015,
+          "found": 43,
+          "missed": 2104,
+          "positives": 2147,
+          "reviewed": 100,
+          "transactions": 1931015
+        },
+        {
+          "day": "2022-09-08",
+          "eligible": 1930610,
+          "found": 37,
+          "missed": 2117,
+          "positives": 2154,
+          "reviewed": 100,
+          "transactions": 1930610
+        },
+        {
+          "day": "2022-09-09",
+          "eligible": 2621004,
+          "found": 43,
+          "missed": 2156,
+          "positives": 2199,
+          "reviewed": 100,
+          "transactions": 2621004
+        },
+        {
+          "day": "2022-09-10",
+          "eligible": 831874,
+          "found": 51,
+          "missed": 2030,
+          "positives": 2081,
+          "reviewed": 100,
+          "transactions": 831874
+        },
+        {
+          "day": "2022-09-11",
+          "eligible": 830143,
+          "found": 51,
+          "missed": 1915,
+          "positives": 1966,
+          "reviewed": 100,
+          "transactions": 830143
+        },
+        {
+          "day": "2022-09-12",
+          "eligible": 1930240,
+          "found": 45,
+          "missed": 2134,
+          "positives": 2179,
+          "reviewed": 100,
+          "transactions": 1930240
+        },
+        {
+          "day": "2022-09-13",
+          "eligible": 1928626,
+          "found": 47,
+          "missed": 2228,
+          "positives": 2275,
+          "reviewed": 100,
+          "transactions": 1928626
+        },
+        {
+          "day": "2022-09-14",
+          "eligible": 1930957,
+          "found": 42,
+          "missed": 2221,
+          "positives": 2263,
+          "reviewed": 100,
+          "transactions": 1930957
+        },
+        {
+          "day": "2022-09-15",
+          "eligible": 1930419,
+          "found": 43,
+          "missed": 2210,
+          "positives": 2253,
+          "reviewed": 100,
+          "transactions": 1930419
+        },
+        {
+          "day": "2022-09-16",
+          "eligible": 3021866,
+          "found": 36,
+          "missed": 2380,
+          "positives": 2416,
+          "reviewed": 100,
+          "transactions": 3021866
+        }
+      ],
+      "id": "alternating",
+      "nonAch": {
+        "eligible": 16478518,
+        "found": 0,
+        "missed": 2862,
+        "positives": 2862,
+        "reviewed": 0,
+        "transactions": 16478518
+      }
+    },
+    {
+      "ach": {
+        "eligible": 2408236,
+        "found": 219,
+        "missed": 18852,
+        "positives": 19071,
+        "reviewed": 1000,
+        "transactions": 2408236
+      },
+      "all": {
+        "eligible": 18886754,
+        "found": 219,
+        "missed": 21714,
+        "positives": 21933,
+        "reviewed": 1000,
+        "transactions": 18886754
+      },
+      "days": [
+        {
+          "day": "2022-09-07",
+          "eligible": 1931015,
+          "found": 30,
+          "missed": 2117,
+          "positives": 2147,
+          "reviewed": 100,
+          "transactions": 1931015
+        },
+        {
+          "day": "2022-09-08",
+          "eligible": 1930610,
+          "found": 19,
+          "missed": 2135,
+          "positives": 2154,
+          "reviewed": 100,
+          "transactions": 1930610
+        },
+        {
+          "day": "2022-09-09",
+          "eligible": 2621004,
+          "found": 19,
+          "missed": 2180,
+          "positives": 2199,
+          "reviewed": 100,
+          "transactions": 2621004
+        },
+        {
+          "day": "2022-09-10",
+          "eligible": 831874,
+          "found": 26,
+          "missed": 2055,
+          "positives": 2081,
+          "reviewed": 100,
+          "transactions": 831874
+        },
+        {
+          "day": "2022-09-11",
+          "eligible": 830143,
+          "found": 21,
+          "missed": 1945,
+          "positives": 1966,
+          "reviewed": 100,
+          "transactions": 830143
+        },
+        {
+          "day": "2022-09-12",
+          "eligible": 1930240,
+          "found": 29,
+          "missed": 2150,
+          "positives": 2179,
+          "reviewed": 100,
+          "transactions": 1930240
+        },
+        {
+          "day": "2022-09-13",
+          "eligible": 1928626,
+          "found": 28,
+          "missed": 2247,
+          "positives": 2275,
+          "reviewed": 100,
+          "transactions": 1928626
+        },
+        {
+          "day": "2022-09-14",
+          "eligible": 1930957,
+          "found": 17,
+          "missed": 2246,
+          "positives": 2263,
+          "reviewed": 100,
+          "transactions": 1930957
+        },
+        {
+          "day": "2022-09-15",
+          "eligible": 1930419,
+          "found": 18,
+          "missed": 2235,
+          "positives": 2253,
+          "reviewed": 100,
+          "transactions": 1930419
+        },
+        {
+          "day": "2022-09-16",
+          "eligible": 3021866,
+          "found": 12,
+          "missed": 2404,
+          "positives": 2416,
+          "reviewed": 100,
+          "transactions": 3021866
+        }
+      ],
+      "id": "reference",
+      "nonAch": {
+        "eligible": 16478518,
+        "found": 0,
+        "missed": 2862,
+        "positives": 2862,
+        "reviewed": 0,
+        "transactions": 16478518
+      }
+    },
+    {
+      "ach": {
+        "eligible": 261586,
+        "found": 1,
+        "missed": 19070,
+        "positives": 19071,
+        "reviewed": 679,
+        "transactions": 2408236
+      },
+      "all": {
+        "eligible": 1838611,
+        "found": 1,
+        "missed": 21932,
+        "positives": 21933,
+        "reviewed": 1000,
+        "transactions": 18886754
+      },
+      "days": [
+        {
+          "day": "2022-09-07",
+          "eligible": 126220,
+          "found": 0,
+          "missed": 2147,
+          "positives": 2147,
+          "reviewed": 100,
+          "transactions": 1931015
+        },
+        {
+          "day": "2022-09-08",
+          "eligible": 127080,
+          "found": 0,
+          "missed": 2154,
+          "positives": 2154,
+          "reviewed": 100,
+          "transactions": 1930610
+        },
+        {
+          "day": "2022-09-09",
+          "eligible": 448004,
+          "found": 0,
+          "missed": 2199,
+          "positives": 2199,
+          "reviewed": 100,
+          "transactions": 2621004
+        },
+        {
+          "day": "2022-09-10",
+          "eligible": 21454,
+          "found": 0,
+          "missed": 2081,
+          "positives": 2081,
+          "reviewed": 100,
+          "transactions": 831874
+        },
+        {
+          "day": "2022-09-11",
+          "eligible": 20493,
+          "found": 0,
+          "missed": 1966,
+          "positives": 1966,
+          "reviewed": 100,
+          "transactions": 830143
+        },
+        {
+          "day": "2022-09-12",
+          "eligible": 127590,
+          "found": 0,
+          "missed": 2179,
+          "positives": 2179,
+          "reviewed": 100,
+          "transactions": 1930240
+        },
+        {
+          "day": "2022-09-13",
+          "eligible": 124895,
+          "found": 1,
+          "missed": 2274,
+          "positives": 2275,
+          "reviewed": 100,
+          "transactions": 1928626
+        },
+        {
+          "day": "2022-09-14",
+          "eligible": 128434,
+          "found": 0,
+          "missed": 2263,
+          "positives": 2263,
+          "reviewed": 100,
+          "transactions": 1930957
+        },
+        {
+          "day": "2022-09-15",
+          "eligible": 126281,
+          "found": 0,
+          "missed": 2253,
+          "positives": 2253,
+          "reviewed": 100,
+          "transactions": 1930419
+        },
+        {
+          "day": "2022-09-16",
+          "eligible": 588160,
+          "found": 0,
+          "missed": 2416,
+          "positives": 2416,
+          "reviewed": 100,
+          "transactions": 3021866
+        }
+      ],
+      "id": "rules",
+      "nonAch": {
+        "eligible": 1577025,
+        "found": 0,
+        "missed": 2862,
+        "positives": 2862,
+        "reviewed": 321,
+        "transactions": 16478518
+      }
+    }
+  ],
+  "quietDays": {
+    "all": {
+      "found": 496,
+      "positives": 1611,
+      "reviewed": 726,
+      "transactions": 863900
+    },
+    "busy": {
+      "found": 54,
+      "positives": 956,
+      "reviewed": 200,
+      "transactions": 862792
+    },
+    "quiet": {
+      "found": 442,
+      "positives": 655,
+      "reviewed": 526,
+      "transactions": 1108
+    }
+  },
+  "reviewsPerDay": 100,
+  "sources": [
+    {
+      "file": "final-comparison/metrics.csv",
+      "sha256": "73d5b8e58d9cf73e32548a031be0b60503968a3d9d35db51367d34dd80ed7001"
+    },
+    {
+      "file": "ml-experiment/test.json",
+      "sha256": "c9a2063c995fbd3e335446569344e1838aa4b76c096061602b412785410cad7d"
+    }
+  ]
+}
