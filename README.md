@@ -2,6 +2,36 @@
 
 A portfolio project on prioritizing transaction alerts for a bank with limited investigation capacity. It uses IBM's synthetic AML data. A Go API sends each day of payments to a Python model (`flow-v1`), which scores them. The 100 highest-scoring payments are saved as alerts in PostgreSQL, where analysts review them and record decisions. Alerts ask for human review; they are not findings of wrongdoing.
 
+![Alert queue for September 10, 2022, ranked by model score. The top alert is escalated and the others are open.](assets/queue.png)
+
+## How it works
+
+CSV day → Go API → Python scorer → PostgreSQL → React
+
+## Results
+
+This offline test covers HI-Medium, September 7–16, 2022: 18,886,754 payments, with 100 reviews a day for 10 days. The model was trained on a different file, HI-Small. A synthetic positive is a payment the simulator marked as a target case.
+
+| Queue | Found in 1,000 reviews | Precision | Recall |
+|---|---:|---:|---:|
+| flow-v1 (selected) | 740 | 74.0% | 3.37% |
+| Alternating models | 438 | 43.8% | 2.00% |
+| Original model | 219 | 21.9% | 1.00% |
+| Shared rules, first in first out | 1 | 0.1% | 0.0046% |
+
+Alternating models takes turns between the `flow-v1` and Original model rankings. Shared rules could choose only from the 1,838,611 payments that triggered a rule.
+
+Limits:
+
+- The data is synthetic and comes from one simulator. Results on real payments are unknown.
+- All `flow-v1` reviews were ACH payments.
+- All 2,862 non-ACH synthetic positives went unreviewed.
+- 1,000 reviews could reach at most 4.56% of the 21,933 synthetic positives.
+
+The page at `/evaluation` also has the daily results.
+
+![Evaluation page for flow-v1: 1,000 reviews, 740 synthetic positives found, 74.0% precision and 3.37% recall, followed by the limits and the queue comparison.](assets/evaluation.png)
+
 ## Requirements
 
 - Go 1.23+
