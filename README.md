@@ -51,7 +51,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173`. The model evaluation is at `/evaluation` and works without the API.
 
 ## API
 
@@ -68,6 +68,7 @@ Open `http://localhost:5173`.
 go vet ./...
 go test ./...
 python -m unittest discover -s scorer/tests
+python -m unittest discover -s web/scripts
 cd web
 npm ci
 npm test
