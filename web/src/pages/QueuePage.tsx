@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { listAlerts } from '../api/client'
 import type { AlertPage } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -107,8 +107,7 @@ export default function QueuePage() {
     }
     return (
       <Empty title="No alerts yet.">
-        Replay a day with <code className="mono">POST /replay</code> to create the queue. See “Run”
-        in the README.
+        <Link to="/replay">Replay a day</Link> to create the queue.
       </Empty>
     )
   }

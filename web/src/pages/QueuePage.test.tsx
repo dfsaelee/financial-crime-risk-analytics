@@ -246,3 +246,9 @@ test('ctrl-click on the link is left to the browser, and selecting text does not
   fireEvent.click(amount)
   expect(visited).toEqual(['/alerts'])
 })
+
+test('an empty queue links to the replay page', async () => {
+  respondWith(0, 0)
+  renderQueue()
+  expect(await screen.findByRole('link', { name: 'Replay a day' })).toHaveAttribute('href', '/replay')
+})

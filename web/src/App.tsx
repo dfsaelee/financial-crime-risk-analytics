@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 
 const NAV_ITEMS = [
   { text: 'Alert queue', to: '/alerts' },
+  { text: 'Replay', to: '/replay' },
   { text: 'Evaluation', to: '/evaluation' },
 ]
 

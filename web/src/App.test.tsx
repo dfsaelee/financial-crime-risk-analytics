@@ -16,3 +16,19 @@ test.each([
   expect(screen.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('link', { name: other })).not.toHaveAttribute('aria-current')
 })
+
+test('lists the pages in order', () => {
+  render(
+    <MemoryRouter initialEntries={['/replay']}>
+      <App />
+    </MemoryRouter>,
+  )
+
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+    'Alert queue',
+    'Replay',
+    'Evaluation',
+  ])
+  expect(screen.getByRole('link', { name: 'Replay' })).toHaveAttribute('aria-current', 'page')
+})

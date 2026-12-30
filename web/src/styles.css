@@ -522,6 +522,17 @@ a {
   letter-spacing: var(--type-title-tracking);
 }
 
+/* Replay page */
+.data-table .action {
+  padding-block: var(--spacing-tight); /* Keeps buttons in neighboring rows apart. */
+}
+.data-table .row-error {
+  margin: var(--spacing-tight) 0 0;
+  color: var(--text-error);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
 /* Evaluation page */
 .stats {
   align-items: stretch;
@@ -792,6 +803,9 @@ a {
   }
   .brand-text {
     display: none;
+  }
+  .nav a {
+    padding-inline: var(--spacing-inline);
   }
   .toolbar .field {
     flex: 1 1 140px;
