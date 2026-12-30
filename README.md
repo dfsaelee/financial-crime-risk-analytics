@@ -6,22 +6,32 @@ A portfolio project on prioritizing transaction alerts for a bank with limited i
 
 - Go 1.23+
 - Python 3.12
-- PostgreSQL
+- PostgreSQL, with `createdb` on your `PATH`
 - Node 22.13+ (for the UI)
+
+Commands are for PowerShell. Run them from the repository root.
+
+Two files are not in the repository: the trained model (`model.joblib`) and the IBM transaction data. Without them, the evaluation page and most tests work, but you can't score a day. Scoring the example day needs only the model. Preparing other days also needs the data.
 
 ## Setup
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r scorer/flow-v1/requirements.txt
-createdb queue_demo
+createdb -U USER queue_demo
 ```
 
-The trained model (`scorer/flow-v1/model.joblib`) is not in Git. Place the trusted artifact there. Its SHA-256 is checked against `scorer/flow-v1/manifest.json` when scoring runs.
+Replace `USER` with your PostgreSQL user. `python` must be Python 3.12. If it is another version, create the environment with `py -3.12 -m venv .venv`. If PowerShell blocks the activation script or `npm`, run `Set-ExecutionPolicy -Scope Process RemoteSigned` first in that terminal.
+
+To score, place the trusted model at `scorer/flow-v1/model.joblib`. When scoring runs, its SHA-256 and the installed package versions are checked against `scorer/flow-v1/manifest.json`.
 
 ## Run
 
+Start the API from the terminal with the activated environment, because it runs `python` from `PATH`. In a new terminal, activate the environment and set `DATABASE_URL` again. Replace `USER` and `PASSWORD`, and percent-encode any special characters in them (`@` becomes `%40`).
+
 ```powershell
-$env:DATABASE_URL = 'postgres://localhost:5432/queue_demo'
+$env:DATABASE_URL = 'postgres://USER:PASSWORD@localhost:5432/queue_demo'
 go run ./cmd/replay -package scorer/flow-v1 -store data/replay-store
 ```
 
@@ -43,7 +53,7 @@ Invoke-RestMethod $alert
 
 ## Run the UI
 
-With the API running and `DATABASE_URL` set:
+With the API running against a database, in another terminal:
 
 ```powershell
 cd web
@@ -55,7 +65,7 @@ Open `http://localhost:5173`. The model evaluation is at `/evaluation` and works
 
 ### Replay a day from the UI
 
-Prepare unlabeled day files from an original IBM transactions CSV, then start the API with `-days`:
+Download `HI-Small_Trans.csv` from [Kaggle](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml) and place it in `data/` (create the folder if needed). Stop the running API with Ctrl+C. Then, in the same terminal, prepare unlabeled day files and start the API with `-days`:
 
 ```powershell
 python scorer/prepare_days.py --source data/HI-Small_Trans.csv --dataset HI-Small --days 2022-09-09 2022-09-10 --output data/replay-days
@@ -85,16 +95,26 @@ python -m unittest discover -s web/scripts
 cd web
 npm ci
 npm test
+cd ..
 ```
 
-The PostgreSQL tests are skipped unless you set `TEST_DATABASE_URL` to a disposable database. `REPLAY_PACKAGE` (the full path of `scorer/flow-v1`) turns on the tests that run the real scorer. See `AGENTS.md` for the full-day parity test.
+Run these in the activated environment. The PostgreSQL tests are skipped unless you set `TEST_DATABASE_URL` to a disposable database:
+
+```powershell
+createdb -U USER queue_test
+$env:TEST_DATABASE_URL = 'postgres://USER:PASSWORD@localhost:5432/queue_test'
+go test -count=1 ./...
+```
+
+`REPLAY_PACKAGE` turns on the tests that run the real scorer. They need `model.joblib`:
+
+```powershell
+$env:REPLAY_PACKAGE = (Resolve-Path scorer/flow-v1).Path
+go test -count=1 ./...
+```
+
+See `AGENTS.md` for the full-day parity test.
 
 ## Research experiments
 
-The model was chosen through offline experiments in `scripts/`. They need the IBM CSVs in `data/` (download from [Kaggle](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml)) and write results to the Git-ignored `docs/` folder.
-
-```powershell
-python -m pip install -r requirements-analysis.txt -r requirements-ml.txt
-python -m unittest discover -s tests
-python scripts/ml_experiment.py
-```
+The model was chosen through offline experiments on the IBM data ([Kaggle](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml)). The experiment code is not included in this repository.

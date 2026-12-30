@@ -2,31 +2,32 @@
 
 ## Project overview
 
-This project explores transaction monitoring and investigation workflows using synthetic financial data. The application uses Go for the API and workflow (`cmd/`, `internal/`), PostgreSQL for persistence, React and TypeScript for the interface (`web/`), and Python for model scoring (`scorer/`). The repository also contains the Python experiments behind the model.
+This project explores transaction monitoring and investigation workflows using synthetic financial data. The application uses Go for the API and workflow (`cmd/`, `internal/`), PostgreSQL for persistence, React and TypeScript for the interface (`web/`), and Python for model scoring (`scorer/`). The offline experiments behind the model are not in the repository.
 
 The implementation plan may be available at `docs/application-implementation-plan.md`. Both `docs/` and `data/` are Git-ignored and may be missing in another checkout.
 
 ## Setup and tests
 
-From the repository root, using Python 3.12:
+From the repository root, in a Python 3.12 virtual environment (see `README.md`):
 
-```sh
-python -m pip install -r requirements-ml.txt
-python -m unittest discover -s tests
+```powershell
+python -m pip install -r scorer/flow-v1/requirements.txt
+python -m unittest discover -s scorer/tests
 ```
 
 For the Go API, scorer tests, and PostgreSQL integration tests (Go 1.23+, PostgreSQL with a disposable test database where your role can create schemas):
 
 ```powershell
 $env:REPLAY_PACKAGE = (Resolve-Path scorer/flow-v1).Path
-$env:TEST_DATABASE_URL = 'postgres://localhost:5432/queue_test'
+createdb -U USER queue_test
+$env:TEST_DATABASE_URL = 'postgres://USER:PASSWORD@localhost:5432/queue_test'
 go vet ./...
 go test -count=1 -v ./internal/replay ./internal/store
 go test -count=1 -v ./cmd/replay
 python -m unittest discover -s scorer/tests
 ```
 
-Without `TEST_DATABASE_URL` or `REPLAY_PACKAGE`, the respective integration tests skip. If Python scorer dependencies are installed in `docs/ml-deps`, set `PYTHONPATH` to that directory. To also run the 830,143-row September 11 parity test against PostgreSQL, set `$env:FULL_FIXTURE = '1'` and run `go test -count=1 -timeout 20m -v -run TestPostgresFullFixtureParity ./internal/replay`.
+Replace `USER` and `PASSWORD`. Without `TEST_DATABASE_URL` or `REPLAY_PACKAGE`, the respective integration tests skip. `REPLAY_PACKAGE` tests run the real scorer, so they need the Git-ignored `scorer/flow-v1/model.joblib`. If Python scorer dependencies are installed in `docs/ml-deps`, set `PYTHONPATH` to that directory. To also run the 830,143-row September 11 parity test against PostgreSQL (needs the Git-ignored `docs/replay-fixture`), set `$env:FULL_FIXTURE = '1'` and run `go test -count=1 -timeout 20m -v -run TestPostgresFullFixtureParity ./internal/replay`.
 
 For the UI (Node 22.13+):
 
@@ -37,13 +38,14 @@ npm test
 npm run typecheck
 npm run lint
 npm run build
+cd ..
 ```
 
 Prepared days for the replay page live in Git-ignored `data/replay-days`; `scorer/prepare_days.py` builds them without the label column.
 
 The evaluation page reads `web/src/evaluation/results.json`, which is generated from frozen results in `docs/`. Don't edit it by hand. From the repository root, rebuild it with `python web/scripts/build_evaluation.py` and test the generator with `python -m unittest discover -s web/scripts`.
 
-See `README.md` for experiment commands, API startup, and dataset requirements. Full experiments can require substantial memory and disk; do not run them unnecessarily.
+See `README.md` for API startup and dataset requirements.
 
 ## Code conventions
 
