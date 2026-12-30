@@ -183,10 +183,19 @@ func (a *API) listDays(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, entries)
 }
 
-func (a *API) startDay(w http.ResponseWriter, r *http.Request) {
-	// A JSON content type makes a browser preflight cross-site requests, which this API never allows.
-	if contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || contentType != "application/json" {
+// requireJSON refuses other content types. JSON makes a browser preflight
+// cross-site requests, which this API never allows.
+func requireJSON(w http.ResponseWriter, r *http.Request) bool {
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
 		http.Error(w, "expected Content-Type application/json", http.StatusUnsupportedMediaType)
+		return false
+	}
+	return true
+}
+
+func (a *API) startDay(w http.ResponseWriter, r *http.Request) {
+	if !requireJSON(w, r) {
 		return
 	}
 	var input struct {

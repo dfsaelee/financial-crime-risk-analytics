@@ -136,7 +136,9 @@ func countBitsInDB(t *testing.T, admin *pgx.Conn, source string) int64 {
 func investigateRequest(t *testing.T, api *API, method, path, body string, code int) []byte {
 	t.Helper()
 	res := httptest.NewRecorder()
-	api.ServeHTTP(res, httptest.NewRequest(method, path, strings.NewReader(body)))
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	api.ServeHTTP(res, req)
 	if res.Code != code {
 		t.Fatalf("%s %s: got %d, expected %d: %s", method, path, res.Code, code, res.Body)
 	}
@@ -217,6 +219,16 @@ func TestPostgresInvestigation(t *testing.T) {
 		t.Fatal(err, string(body))
 	}
 	path := id + "/decisions"
+	// Browsers send these types cross-site without a preflight. The "review" below still succeeds.
+	for _, contentType := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data"} {
+		req := httptest.NewRequest("POST", path, strings.NewReader(`{"action":"review","note":"cross-site"}`))
+		req.Header.Set("Content-Type", contentType)
+		res := httptest.NewRecorder()
+		api.ServeHTTP(res, req)
+		if res.Code != 415 {
+			t.Fatal(contentType, res.Code, res.Body)
+		}
+	}
 	for _, bad := range []string{`{}`, `{"action":"review","note":"  "}`, `{"action":"delete","note":"x"}`,
 		`{"action":"review","note":"a","label":1}`, `{"action":"review","note":"a"} {}`} {
 		investigateRequest(t, api, "POST", path, bad, 400)
@@ -311,7 +323,9 @@ func TestPostgresRollbackAndConcurrentDecisions(t *testing.T) {
 		go func(action string) {
 			rec := httptest.NewRecorder()
 			body := fmt.Sprintf(`{"action":"%s","note":"Concurrent decision"}`, action)
-			api.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			api.ServeHTTP(rec, req)
 			responses <- rec.Code
 		}(action)
 	}

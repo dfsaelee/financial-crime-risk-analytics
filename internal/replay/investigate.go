@@ -107,6 +107,9 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) decide(w http.ResponseWriter, r *http.Request, id int64) {
+	if !requireJSON(w, r) {
+		return
+	}
 	var input struct {
 		Action string `json:"action"`
 		Note   string `json:"note"`
