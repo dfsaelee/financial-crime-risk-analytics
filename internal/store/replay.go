@@ -115,6 +115,31 @@ func (s *Store) Find(ctx context.Context, source, day string) (Run, error) {
 	return run, err
 }
 
+// DayKey identifies one day of one source file.
+type DayKey struct{ Source, Day string }
+
+// Completed returns the alert count of every listed day that has been published.
+func (s *Store) Completed(ctx context.Context, keys []DayKey) (map[DayKey]int, error) {
+	sources, days := make([]string, len(keys)), make([]string, len(keys))
+	for i, key := range keys {
+		sources[i], days[i] = key.Source, key.Day
+	}
+	rows, err := s.pool.Query(ctx, `SELECT r.source_sha256, r.day::text, r.review_count FROM replay_runs r
+        JOIN unnest($1::text[], $2::text[]) AS wanted(source, day)
+          ON r.source_sha256=wanted.source AND r.day=wanted.day::date`, sources, days)
+	if err != nil {
+		return nil, err
+	}
+	completed := make(map[DayKey]int)
+	var key DayKey
+	var alerts int
+	_, err = pgx.ForEachRow(rows, []any{&key.Source, &key.Day, &alerts}, func() error {
+		completed[key] = alerts
+		return nil
+	})
+	return completed, err
+}
+
 // HasRowOverlap performs a read-only check before scoring so cross-day duplicate rows fail fast.
 func (s *Store) HasRowOverlap(ctx context.Context, source, input string) error {
 	blocks, _, err := scanInputCSV(input, nil)
