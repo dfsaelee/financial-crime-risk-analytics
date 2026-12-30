@@ -60,6 +60,7 @@ type API struct {
 	Store       string
 	Python      string
 	Package     string
+	days        *dayJobs // nil unless LoadDays was called
 	slotOnce    sync.Once
 	slot        chan struct{}
 	score       func(context.Context, string, string, string, string) (Summary, error)
@@ -80,8 +81,6 @@ func failure(status int, message string) *httpError {
 	return &httpError{status: status, message: message}
 }
 
-var errCompletedDiffers = failure(http.StatusConflict, "conflicting replay for completed day")
-
 // replaySlot holds one token while a replay runs. Unlike a mutex, waiting for it
 // can be abandoned when a background job is cancelled.
 func (a *API) replaySlot() chan struct{} {
@@ -100,6 +99,10 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if a.DB != nil && (strings.HasPrefix(r.URL.Path, "/alerts/") ||
 		(r.URL.Path == "/alerts" && source == "" && day == "")) {
 		a.investigate(w, r)
+		return
+	}
+	if a.DB != nil && (r.URL.Path == "/days" || r.URL.Path == "/days/replay") {
+		a.serveDays(w, r)
 		return
 	}
 	if !isSHA256(source) {
@@ -186,7 +189,7 @@ func (a *API) replay(ctx context.Context, body io.Reader, dir, day, source strin
 			return Summary{}, failure(500, "invalid saved summary")
 		}
 		if summary.InputSHA != digest {
-			return Summary{}, errCompletedDiffers
+			return Summary{}, failure(http.StatusConflict, "conflicting replay for completed day")
 		}
 		summary.Cached = true
 		return summary, nil
@@ -266,7 +269,7 @@ func (a *API) completed(ctx context.Context, source, day, digest string) (Summar
 	case err != nil:
 		return Summary{}, true, storeFailure(err)
 	case run.Input != digest || run.Version != version:
-		return Summary{}, true, errCompletedDiffers
+		return Summary{}, true, failure(http.StatusConflict, "conflicting replay for completed day")
 	}
 	return Summary{Rows: run.Rows, Reviews: run.Reviews, Version: run.Version,
 		PeakBytes: run.PeakBytes, InputSHA: run.Input, Cached: true}, true, nil

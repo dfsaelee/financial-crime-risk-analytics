@@ -28,6 +28,7 @@ func main() {
 	source := flag.String("source-sha256", "", "original source file SHA-256")
 	fixture := flag.String("fixture", "", "unlabeled full-day CSV for a two-request replay")
 	alerts := flag.String("alerts", "", "save the fixture's GET /alerts response here")
+	days := flag.String("days", "", "prepared day catalog for replay from the UI (needs DATABASE_URL)")
 	flag.Parse()
 	if *script == "" || *directory == "" {
 		log.Fatal("provide -package and -store")
@@ -45,11 +46,22 @@ func main() {
 	} else if *fixture == "" {
 		log.Print("file-only replay mode. Set DATABASE_URL to enable investigations")
 	}
+	if *days != "" && db == nil {
+		log.Fatal("-days needs DATABASE_URL")
+	}
 	handler := func() *replay.API {
 		return &replay.API{Store: *directory, Python: *python, Package: *script, DB: db}
 	}
 	if *fixture == "" {
-		server := &http.Server{Addr: "127.0.0.1:8080", Handler: handler(), ReadHeaderTimeout: 5 * time.Second}
+		api := handler()
+		if *days != "" {
+			if err := api.LoadDays(*days); err != nil {
+				log.Fatal(err)
+			}
+		}
+		// Deferred after db.Close, so a running job stops before the database closes.
+		defer api.Close()
+		server := &http.Server{Addr: "127.0.0.1:8080", Handler: api, ReadHeaderTimeout: 5 * time.Second}
 		sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		errCh := make(chan error, 1)
@@ -63,6 +75,7 @@ func main() {
 			}
 		case <-sigCtx.Done():
 			log.Print("shutting down review API")
+			api.Close()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
 			if err := server.Shutdown(shutdownCtx); err != nil {
