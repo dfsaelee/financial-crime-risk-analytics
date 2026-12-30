@@ -13,15 +13,20 @@ import (
 	"financial-crime-risk-analytics/internal/store"
 )
 
-func storeError(w http.ResponseWriter, err error) {
+func storeFailure(err error) *httpError {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		http.Error(w, err.Error(), http.StatusNotFound)
+		return &httpError{http.StatusNotFound, err.Error(), err}
 	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrRowConflict):
-		http.Error(w, err.Error(), http.StatusConflict)
+		return &httpError{http.StatusConflict, err.Error(), err}
 	default:
-		http.Error(w, "database operation failed", http.StatusInternalServerError)
+		return &httpError{http.StatusInternalServerError, "database operation failed", err}
 	}
+}
+
+func storeError(w http.ResponseWriter, err error) {
+	failed := storeFailure(err)
+	http.Error(w, failed.message, failed.status)
 }
 
 func (a *API) investigate(w http.ResponseWriter, r *http.Request) {

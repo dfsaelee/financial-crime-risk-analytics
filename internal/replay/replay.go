@@ -60,9 +60,38 @@ type API struct {
 	Store       string
 	Python      string
 	Package     string
-	mu          sync.Mutex
+	slotOnce    sync.Once
+	slot        chan struct{}
 	score       func(context.Context, string, string, string, string) (Summary, error)
 	onValidated func(input, output string, summary Summary) error
+}
+
+// httpError is a replay failure with the status and message that POST /replay reports.
+type httpError struct {
+	status  int
+	message string
+	cause   error // detail for the server log when message hides it
+}
+
+func (e *httpError) Error() string { return e.message }
+func (e *httpError) Unwrap() error { return e.cause }
+
+func failure(status int, message string) *httpError {
+	return &httpError{status: status, message: message}
+}
+
+var errCompletedDiffers = failure(http.StatusConflict, "conflicting replay for completed day")
+
+// replaySlot holds one token while a replay runs. Unlike a mutex, waiting for it
+// can be abandoned when a background job is cancelled.
+func (a *API) replaySlot() chan struct{} {
+	a.slotOnce.Do(func() { a.slot = make(chan struct{}, 1) })
+	return a.slot
+}
+
+func isSHA256(value string) bool {
+	_, err := hex.DecodeString(value)
+	return err == nil && len(value) == 64 && value == strings.ToLower(value)
 }
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +102,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.investigate(w, r)
 		return
 	}
-	if _, err := hex.DecodeString(source); err != nil || len(source) != 64 || source != strings.ToLower(source) {
+	if !isSHA256(source) {
 		http.Error(w, "expected lowercase source SHA-256", http.StatusBadRequest)
 		return
 	}
@@ -105,68 +134,67 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(data)
 	case r.Method == http.MethodPost && r.URL.Path == "/replay":
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		a.replay(w, r, dir, day, source)
+		a.replaySlot() <- struct{}{}
+		defer func() { <-a.replaySlot() }()
+		summary, err := a.replay(r.Context(), http.MaxBytesReader(w, r.Body, 1<<30), dir, day, source)
+		var failed *httpError
+		if errors.As(err, &failed) {
+			http.Error(w, failed.message, failed.status)
+			return
+		}
+		send(w, summary)
 	default:
 		http.NotFound(w, r)
 	}
 }
 
-func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source string) {
+// replay validates, scores and publishes one day. Its errors are *httpError.
+// The caller must hold the replay slot.
+func (a *API) replay(ctx context.Context, body io.Reader, dir, day, source string) (Summary, error) {
 	started := time.Now()
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0700); err != nil {
-		http.Error(w, "cannot create store", 500)
-		return
+		return Summary{}, &httpError{500, "cannot create store", err}
 	}
 	stage, err := os.MkdirTemp(parent, ".replay-")
 	if err != nil {
-		http.Error(w, "cannot create staging directory", 500)
-		return
+		return Summary{}, &httpError{500, "cannot create staging directory", err}
 	}
 	defer os.RemoveAll(stage)
 	input := filepath.Join(stage, "input.csv")
-	events, digest, err := ingest(http.MaxBytesReader(w, r.Body, 1<<30), input, day)
+	events, digest, err := ingest(body, input, day)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+		return Summary{}, failure(http.StatusBadRequest, err.Error())
 	}
 	var manifest store.Run
 	if a.DB != nil {
-		if a.completed(w, r.Context(), source, day, digest) {
-			return
+		if summary, found, err := a.completed(ctx, source, day, digest); found {
+			return summary, err
 		}
 		// Fast-fail cross-day duplicate rows before invoking Python; Publish rechecks under lock.
-		if err := a.DB.HasRowOverlap(r.Context(), source, input); err != nil {
-			storeError(w, err)
-			return
+		if err := a.DB.HasRowOverlap(ctx, source, input); err != nil {
+			return Summary{}, storeFailure(err)
 		}
 		// Validate manifest before running Python so a bad package fails immediately with a clear message.
 		manifest, err = a.runMetadata(source, day, Summary{InputSHA: digest}, started)
 		if err != nil {
-			http.Error(w, "invalid model manifest: "+err.Error(), http.StatusInternalServerError)
-			return
+			return Summary{}, failure(http.StatusInternalServerError, "invalid model manifest: "+err.Error())
 		}
 	} else if saved, err := os.ReadFile(filepath.Join(dir, "summary.json")); err == nil {
 		var summary Summary
 		if json.Unmarshal(saved, &summary) != nil || summary.Version != version {
-			http.Error(w, "invalid saved summary", 500)
-			return
+			return Summary{}, failure(500, "invalid saved summary")
 		}
 		if summary.InputSHA != digest {
-			http.Error(w, "conflicting replay for completed day", http.StatusConflict)
-			return
+			return Summary{}, errCompletedDiffers
 		}
 		summary.Cached = true
-		send(w, summary)
-		return
+		return summary, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
-		http.Error(w, "cannot read replay status", 500)
-		return
+		return Summary{}, &httpError{500, "cannot read replay status", err}
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	output := filepath.Join(stage, "output")
 	score := a.score
@@ -175,20 +203,17 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 	}
 	summary, err := score(ctx, input, output, day, source)
 	if err != nil {
-		http.Error(w, "scorer failed: "+err.Error(), 502)
-		return
+		return Summary{}, &httpError{502, "scorer failed: " + err.Error(), err}
 	}
 	top, err := validate(output, day, events, summary)
 	if err != nil {
-		http.Error(w, "invalid scorer output: "+err.Error(), 502)
-		return
+		return Summary{}, &httpError{502, "invalid scorer output: " + err.Error(), err}
 	}
 	summary.InputSHA = digest
 	summary.Cached = false
 	if a.onValidated != nil {
 		if err := a.onValidated(input, output, summary); err != nil {
-			http.Error(w, "post-validation check failed: "+err.Error(), http.StatusBadGateway)
-			return
+			return Summary{}, &httpError{http.StatusBadGateway, "post-validation check failed: " + err.Error(), err}
 		}
 	}
 	if a.DB != nil {
@@ -202,26 +227,24 @@ func (a *API) replay(w http.ResponseWriter, r *http.Request, dir, day, source st
 		manifest.PeakBytes = summary.PeakBytes
 		err = a.DB.Publish(ctx, manifest, input, output, selected)
 		if errors.Is(err, store.ErrRowConflict) {
-			storeError(w, err)
-			return
+			return Summary{}, storeFailure(err)
 		}
-		if errors.Is(err, store.ErrConflict) && a.completed(w, ctx, source, day, digest) {
-			return
+		if errors.Is(err, store.ErrConflict) {
+			if existing, found, err := a.completed(ctx, source, day, digest); found {
+				return existing, err
+			}
 		}
 		if err != nil {
-			storeError(w, err)
-			return
+			return Summary{}, storeFailure(err)
 		}
-		send(w, summary)
-		return
+		return summary, nil
 	}
 	data, err := json.Marshal(summary)
 	if err != nil || os.WriteFile(filepath.Join(output, "summary.json"), data, 0600) != nil ||
 		ctx.Err() != nil || os.Rename(output, dir) != nil {
-		http.Error(w, "cannot publish replay", 500)
-		return
+		return Summary{}, failure(500, "cannot publish replay")
 	}
-	send(w, summary)
+	return summary, nil
 }
 
 func send(w http.ResponseWriter, summary Summary) {
@@ -233,20 +256,20 @@ func writeJSON(w http.ResponseWriter, value any) {
 	json.NewEncoder(w).Encode(value)
 }
 
-func (a *API) completed(w http.ResponseWriter, ctx context.Context, source, day, digest string) bool {
+// completed reports whether the database already holds this day. When found, it
+// returns the cached summary, or an error if the input differs or the lookup failed.
+func (a *API) completed(ctx context.Context, source, day, digest string) (Summary, bool, error) {
 	run, err := a.DB.Find(ctx, source, day)
-	if errors.Is(err, store.ErrNotFound) {
-		return false
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return Summary{}, false, nil
+	case err != nil:
+		return Summary{}, true, storeFailure(err)
+	case run.Input != digest || run.Version != version:
+		return Summary{}, true, errCompletedDiffers
 	}
-	if err != nil {
-		storeError(w, err)
-	} else if run.Input != digest || run.Version != version {
-		http.Error(w, "conflicting replay for completed day", http.StatusConflict)
-	} else {
-		send(w, Summary{Rows: run.Rows, Reviews: run.Reviews, Version: run.Version,
-			PeakBytes: run.PeakBytes, InputSHA: run.Input, Cached: true})
-	}
-	return true
+	return Summary{Rows: run.Rows, Reviews: run.Reviews, Version: run.Version,
+		PeakBytes: run.PeakBytes, InputSHA: run.Input, Cached: true}, true, nil
 }
 
 func (a *API) runMetadata(source, day string, summary Summary, started time.Time) (store.Run, error) {
