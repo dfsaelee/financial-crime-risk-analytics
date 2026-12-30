@@ -47,3 +47,15 @@ export interface AlertDetail extends AlertSummary {
 }
 
 export interface DecisionResult { status: AlertStatus; decision: Decision; }
+
+export type DayStatus = 'ready' | 'scoring' | 'completed' | 'failed';
+
+export interface ReplayDay {
+  dataset: string;
+  day: string;               // "2022-09-10"
+  source_sha256: string;
+  rows: number;              // payments in the day
+  status: DayStatus;
+  alerts: number;            // 0 unless completed
+  error: string;             // "" unless failed
+}

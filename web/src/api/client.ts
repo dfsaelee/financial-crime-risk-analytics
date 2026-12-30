@@ -1,4 +1,4 @@
-import type { AlertDetail, AlertPage, DecisionAction, DecisionResult } from './types'
+import type { AlertDetail, AlertPage, DecisionAction, DecisionResult, ReplayDay } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
@@ -57,5 +57,18 @@ export function postDecision(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, note }),
+  })
+}
+
+export function listDays(): Promise<ReplayDay[]> {
+  return request('/days')
+}
+
+/** Starts scoring in the background and resolves with the day's new entry. */
+export function replayDay({ day, source_sha256 }: ReplayDay): Promise<ReplayDay> {
+  return request('/days/replay', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ day, source_sha256 }),
   })
 }

@@ -46,6 +46,13 @@ export function useApi<T>(
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
 
+  /** Edits the loaded data, for example with what a write returned. Follow with `reload()`. */
+  const update = useCallback((change: (data: T) => T) => {
+    setResult((prev) =>
+      prev?.data === undefined ? prev : { ...prev, data: change(prev.data) },
+    )
+  }, [])
+
   // Comparing keys during render hides old data before the effect has even run.
   const current = result?.key === key ? result : undefined
   const loading = current?.version !== version
@@ -54,5 +61,6 @@ export function useApi<T>(
     error: loading ? undefined : current?.error,
     loading,
     reload,
+    update,
   }
 }

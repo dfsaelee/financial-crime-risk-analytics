@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   describeIndicator,
   effectDirection,
+  formatDayName,
   formatDecisionTime,
   formatEffect,
   formatMillionths,
@@ -131,4 +132,12 @@ describe('indicators', () => {
     expect(effectDirection(-1)).toEqual({ arrow: '▼', text: 'lowers priority' })
     expect(effectDirection(0).text).toBe('does not change priority')
   })
+})
+
+test.each([
+  ['2022-09-10', 'September 10'],
+  ['2022-09-01', 'September 1'],
+  ['2022-12-31', 'December 31'],
+])('formatDayName(%s) is %s', (day, expected) => {
+  expect(formatDayName(day)).toBe(expected)
 })

@@ -29,6 +29,16 @@ export function splitAccount(value: string): { bank?: string; account: string } 
   return { bank: `Bank ${value.slice(0, colon)}`, account: value.slice(colon + 1) }
 }
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+/** "2022-09-10" -> "September 10". Read from the string, so no time zone can shift the day. */
+export function formatDayName(day: string): string {
+  return `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`
+}
+
 /** Slices the RFC 3339 UTC string, so the time is never converted to local time. */
 export function formatDecisionTime(timestamp: string): string {
   return `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)} UTC`
