@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { ApiError, getAlert } from '../api/client'
 import type { AlertDetail } from '../api/types'
 import { useApi } from '../api/useApi'
 import BackLink from '../components/BackLink'
 import ContextCard from '../components/ContextCard'
+import DecisionForm from '../components/DecisionForm'
 import HistoryList from '../components/HistoryList'
 import IndicatorsCard from '../components/IndicatorsCard'
 import PaymentCard from '../components/PaymentCard'
@@ -24,7 +26,7 @@ export default function AlertPage() {
 }
 
 function AlertView({ id }: { id: number }) {
-  const { data, error, reload } = useApi(() => getAlert(id), [id])
+  const { data, error, loading, reload } = useApi(() => getAlert(id), [id])
 
   if (!data && error instanceof ApiError && error.status === 404) return <AlertNotFound />
   return (
@@ -34,7 +36,15 @@ function AlertView({ id }: { id: number }) {
         {data && <AlertFacts alert={data} />}
       </div>
       {data ? (
-        <AlertCards alert={data} />
+        <AlertCards alert={data}>
+          <DecisionForm
+            alertId={id}
+            status={data.status}
+            refreshing={loading}
+            refreshError={error?.message}
+            onRefresh={reload}
+          />
+        </AlertCards>
       ) : error ? (
         <ErrorView title="Could not load this alert" message={error.message} onRetry={reload} />
       ) : (
@@ -62,7 +72,7 @@ function AlertFacts({ alert }: { alert: AlertDetail }) {
   )
 }
 
-function AlertCards({ alert }: { alert: AlertDetail }) {
+function AlertCards({ alert, children }: { alert: AlertDetail; children: ReactNode }) {
   return (
     <div className="grid">
       <div className="col-main stack">
@@ -73,6 +83,7 @@ function AlertCards({ alert }: { alert: AlertDetail }) {
         <ScoreCard alert={alert} />
         <IndicatorsCard drivers={alert.drivers} />
       </div>
+      {children}
       <HistoryList history={alert.history} />
     </div>
   )

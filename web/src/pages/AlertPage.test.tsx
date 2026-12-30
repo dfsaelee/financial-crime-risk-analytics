@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -218,4 +218,214 @@ test('Back to queue opens the plain queue when the alert was opened directly', a
   const user = renderAt('/alerts/1')
   await user.click(screen.getByRole('link', { name: /Back to queue/ }))
   expect(screen.getByText('Queue')).toBeInTheDocument()
+})
+
+/** The API answers in this order: first load, then usually POST and refetch. */
+const respondInOrder = (...responses: (Response | Error)[]) => {
+  for (const response of responses) {
+    if (response instanceof Error) fetchMock.mockRejectedValueOnce(response)
+    else fetchMock.mockResolvedValueOnce(response)
+  }
+}
+const alertResponse = (changes: Partial<AlertDetail> = {}) =>
+  Response.json({ ...detail, ...changes })
+const recorded = () => Response.json({ status: 'reviewed', decision: {} })
+const conflict = () => new Response('decision not allowed', { status: 409 })
+const decision = (action: 'review' | 'dismiss' | 'escalate', note: string) => ({
+  action,
+  note,
+  actor: 'local-demo',
+  timestamp: '2026-12-28T23:04:11Z',
+})
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+const noteBox = () => screen.getByRole('textbox', { name: 'Note' })
+const submitButton = () => screen.getByRole('button', { name: 'Record decision' })
+
+async function submitDecision(action: string, note: string) {
+  const user = renderAt('/alerts/1')
+  await user.click(await screen.findByRole('radio', { name: action }))
+  await user.type(noteBox(), note)
+  await user.click(submitButton())
+  return user
+}
+
+test('submit needs an action and a note of 1 to 2,000 characters', async () => {
+  respondWith(detail)
+  const user = renderAt('/alerts/1')
+  await findCard('Decision')
+  expect(screen.getAllByRole('radio')).toHaveLength(3)
+
+  await user.type(noteBox(), '   ')
+  await user.click(screen.getByRole('radio', { name: 'Review' }))
+  expect(submitButton()).toBeDisabled()
+  expect(screen.getByText('0 / 2000')).toBeInTheDocument()
+
+  // Each emoji is two UTF-16 units but one character.
+  fireEvent.change(noteBox(), { target: { value: ` ${'😀'.repeat(2000)} ` } })
+  expect(submitButton()).toBeEnabled()
+  fireEvent.change(noteBox(), { target: { value: 'x'.repeat(2001) } })
+  expect(submitButton()).toBeDisabled()
+  expect(noteBox()).toBeInvalid()
+  expect(noteBox()).toHaveAccessibleDescription('Too long: 2001 / 2000')
+})
+
+test('a recorded decision is confirmed and the alert is refetched', async () => {
+  respondInOrder(
+    alertResponse(),
+    recorded(),
+    alertResponse({ status: 'reviewed', history: [decision('review', 'Checked.')] }),
+  )
+  await submitDecision('Review', '  Checked. ')
+
+  expect(await screen.findByText('Checked.')).toBeInTheDocument()
+  expect(posts()).toHaveLength(1)
+  expect(posts()[0][0]).toBe('/api/alerts/1/decisions')
+  expect(JSON.parse(posts()[0][1]?.body as string)).toEqual({ action: 'review', note: 'Checked.' })
+
+  expect(screen.getByRole('status')).toHaveTextContent('Decision recorded.')
+  expect(screen.getByRole('status')).toHaveFocus()
+  expect(noteBox()).toHaveValue('')
+  expect(screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual([
+    'dismiss',
+    'escalate',
+  ])
+  for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+})
+
+test('the confirmation stays when a final status replaces the form', async () => {
+  respondInOrder(alertResponse(), recorded(), alertResponse({ status: 'escalated' }))
+  await submitDecision('Escalate', 'Passed on.')
+
+  await screen.findByText('Final decision recorded. No further actions.')
+  expect(screen.getByRole('status')).toHaveTextContent('Decision recorded.')
+  expect(screen.getByRole('status')).toHaveFocus()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+})
+
+test.each(['dismissed', 'escalated'] as const)('a %s alert has no form', async (status) => {
+  respondWith({ ...detail, status })
+  renderAt('/alerts/1')
+  const card = await findCard('Decision')
+  expect(card.getByText('Final decision recorded. No further actions.')).toBeInTheDocument()
+  expect(card.queryByRole('radio')).not.toBeInTheDocument()
+})
+
+test('the form is locked while saving, and a second submit is ignored', async () => {
+  let finishPost: (response: Response) => void = () => {}
+  respondInOrder(alertResponse())
+  const user = renderAt('/alerts/1')
+  await user.click(await screen.findByRole('radio', { name: 'Review' }))
+  await user.type(noteBox(), 'Checked.')
+  fetchMock.mockReturnValueOnce(new Promise((resolve) => (finishPost = resolve)))
+
+  const form = noteBox().closest('form')!
+  // One act, so both events arrive before React re-renders.
+  act(() => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled()
+  expect(noteBox()).toBeDisabled()
+  expect(posts()).toHaveLength(1)
+
+  respondInOrder(alertResponse({ status: 'reviewed' }))
+  finishPost(recorded())
+  await screen.findByText('Decision recorded.')
+  expect(posts()).toHaveLength(1)
+})
+
+test('a 409 refetches, keeps the note and drops an action that is no longer allowed', async () => {
+  respondInOrder(alertResponse(), conflict(), alertResponse({ status: 'reviewed' }))
+  await submitDecision('Review', 'My note')
+
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "This alert's status changed before your decision was saved. The latest version is shown below.",
+    ),
+  )
+  expect(noteBox()).toHaveValue('My note')
+  expect(screen.queryByRole('radio', { name: 'Review' })).not.toBeInTheDocument()
+  for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+  expect(submitButton()).toBeDisabled()
+})
+
+test('a 409 on an alert that is now final keeps the note readable', async () => {
+  respondInOrder(alertResponse(), conflict(), alertResponse({ status: 'dismissed' }))
+  await submitDecision('Review', 'My note')
+
+  const unsaved = await screen.findByRole('textbox', { name: 'Your unsaved note' })
+  expect(unsaved).toHaveValue('My note')
+  expect(unsaved).toHaveAttribute('readonly')
+  expect(screen.getByRole('alert')).toHaveTextContent('The latest version is shown below.')
+})
+
+test.each([
+  ['a 400', new Response('note must be 1-2000 characters', { status: 400 }), 'note must be 1-2000'],
+  ['a 500', new Response('internal error', { status: 500 }), 'internal error'],
+  ['a network failure', new TypeError('Failed to fetch'), 'Cannot reach the review API'],
+])('%s shows the message and keeps the input', async (_name, response, message) => {
+  respondInOrder(alertResponse(), response)
+  await submitDecision('Dismiss', 'My note')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  expect(screen.getByRole('alert')).toHaveFocus()
+  expect(noteBox()).toHaveValue('My note')
+  expect(screen.getByRole('radio', { name: 'Dismiss' })).toBeChecked()
+  expect(submitButton()).toBeEnabled()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+test('recorded, but the refetch fails: says both and locks the form until Retry works', async () => {
+  respondInOrder(alertResponse(), recorded(), new TypeError('Failed to fetch'))
+  const user = await submitDecision('Review', 'Checked.')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The latest version of this alert could not be loaded.',
+  )
+  expect(screen.getByRole('status')).toHaveTextContent('Decision recorded.')
+  expect(noteBox()).toBeDisabled()
+  for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled()
+
+  respondInOrder(alertResponse({ status: 'reviewed' }))
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(noteBox()).toBeEnabled())
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveFocus()
+  expect(screen.getAllByRole('radio')).toHaveLength(2)
+  expect(posts()).toHaveLength(1)
+})
+
+test('a 409 whose refetch fails does not claim to show the latest version', async () => {
+  respondInOrder(alertResponse(), conflict(), new Response('database down', { status: 500 }))
+  await submitDecision('Review', 'My note')
+
+  expect(await screen.findByText(/could not be loaded\. database down/)).toBeInTheDocument()
+  expect(screen.getByText(/status changed before/)).toBeInTheDocument()
+  expect(screen.queryByText(/is shown below/)).not.toBeInTheDocument()
+  expect(noteBox()).toHaveValue('My note')
+  expect(submitButton()).toBeDisabled()
+})
+
+test('messages and input do not carry over to another alert', async () => {
+  respondInOrder(alertResponse(), new Response('internal error', { status: 500 }))
+  render(
+    <MemoryRouter initialEntries={['/alerts/1']}>
+      <Link to="/alerts/2">Next alert</Link>
+      <Routes>
+        <Route path="/alerts/:id" element={<AlertPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('radio', { name: 'Review' }))
+  await user.type(noteBox(), 'My note')
+  await user.click(submitButton())
+  await screen.findByRole('alert')
+
+  respondInOrder(alertResponse({ id: 2 }))
+  await user.click(screen.getByRole('link', { name: 'Next alert' }))
+  await findCard('Decision')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(noteBox()).toHaveValue('')
+  expect(screen.getByRole('radio', { name: 'Review' })).not.toBeChecked()
 })
