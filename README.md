@@ -53,11 +53,24 @@ npm run dev
 
 Open `http://localhost:5173`. The model evaluation is at `/evaluation` and works without the API.
 
+### Replay a day from the UI
+
+Prepare unlabeled day files from an original IBM transactions CSV, then start the API with `-days`:
+
+```powershell
+python scorer/prepare_days.py --source data/HI-Small_Trans.csv --dataset HI-Small --days 2022-09-09 2022-09-10 --output data/replay-days
+go run ./cmd/replay -package scorer/flow-v1 -store data/replay-store -days data/replay-days
+```
+
+Open `http://localhost:5173/replay` and choose a day. A completed day can't be scored again; use a new database to start over.
+
 ## API
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /replay` | Score one complete day (CSV, same columns as `scorer/example-day.csv`). Requires the `X-Source-SHA256` and `X-Transaction-Day` headers. Resending the same day returns the saved result. |
+| `GET /days` | List the prepared days and their status. |
+| `POST /days/replay` | Start scoring a prepared day in the background. JSON body: `day` and `source_sha256`. |
 | `GET /alerts` | List alerts. Optional `day`, `status`, `limit`, `offset`. |
 | `GET /alerts/{id}` | Alert details, context and decision history. |
 | `POST /alerts/{id}/decisions` | Record `review`, `dismiss` or `escalate` with a note. |

@@ -39,6 +39,8 @@ npm run lint
 npm run build
 ```
 
+Prepared days for the replay page live in Git-ignored `data/replay-days`; `scorer/prepare_days.py` builds them without the label column.
+
 The evaluation page reads `web/src/evaluation/results.json`, which is generated from frozen results in `docs/`. Don't edit it by hand. From the repository root, rebuild it with `python web/scripts/build_evaluation.py` and test the generator with `python -m unittest discover -s web/scripts`.
 
 See `README.md` for experiment commands, API startup, and dataset requirements. Full experiments can require substantial memory and disk; do not run them unnecessarily.
