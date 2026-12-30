@@ -178,6 +178,14 @@ test('never shows labels, even if a response contains one', async () => {
   expect(document.body.textContent).not.toMatch(/laundering|label/i)
 })
 
+test('never shows evaluation results', async () => {
+  respondWith(detail)
+  renderAt('/alerts/1')
+
+  await findCard('Payment')
+  expect(document.body.textContent).not.toMatch(/synthetic positive|precision|recall/i)
+})
+
 test.each(['abc', '0', '-1', '1.5', '01', '99999999999999999999'])(
   'ID %s is not found without calling the API',
   (id) => {

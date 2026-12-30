@@ -1,9 +1,8 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 
-// An item without a path is shown as disabled.
-const NAV_ITEMS: { text: string; to?: string }[] = [
+const NAV_ITEMS = [
   { text: 'Alert queue', to: '/alerts' },
-  { text: 'Evaluation (soon)' },
+  { text: 'Evaluation', to: '/evaluation' },
 ]
 
 export default function App() {
@@ -15,17 +14,11 @@ export default function App() {
           <span className="brand-text">Financial Crime Review</span>
         </Link>
         <nav className="nav" aria-label="Main">
-          {NAV_ITEMS.map(({ text, to }) =>
-            to ? (
-              <NavLink key={text} to={to}>
-                {text}
-              </NavLink>
-            ) : (
-              <span key={text} aria-disabled="true">
-                {text}
-              </span>
-            ),
-          )}
+          {NAV_ITEMS.map(({ text, to }) => (
+            <NavLink key={to} to={to}>
+              {text}
+            </NavLink>
+          ))}
         </nav>
       </header>
       <main className="main">

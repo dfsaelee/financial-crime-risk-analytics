@@ -78,6 +78,17 @@ test('renders a loading row, then the alerts', async () => {
   expect(lastRequest()).toBe('/api/alerts?limit=50&offset=0')
 })
 
+test('never shows labels or evaluation results', async () => {
+  fetchMock.mockImplementation(async () =>
+    Response.json({ items: [{ ...alert(1), is_laundering: 1 }], total: 1 }),
+  )
+  renderQueue()
+
+  await screen.findByText('Showing 1–1 of 1')
+  expect(document.body.textContent).not.toMatch(/laundering|label/i)
+  expect(document.body.textContent).not.toMatch(/synthetic positive|precision|recall/i)
+})
+
 test('changing status updates the URL, resets the page and refetches; Back undoes it', async () => {
   respondWith(50, 100)
   const { visited, user } = renderQueue('/alerts?day=2022-09-11&page=2')

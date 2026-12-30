@@ -11,7 +11,7 @@ const SKELETON_WIDTHS = [18, 70, 130, 110, 34, 50, 62]
 export default function AlertTable({ alerts }: { alerts?: AlertSummary[] }) {
   return (
     <div className="table-wrap">
-      <table className="alert-table" aria-label="Alerts" aria-busy={!alerts}>
+      <table className="data-table" aria-label="Alerts" aria-busy={!alerts}>
         <thead>
           <tr>
             <th scope="col" className="num">
