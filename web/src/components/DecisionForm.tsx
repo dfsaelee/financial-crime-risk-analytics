@@ -177,7 +177,7 @@ function NoteField({ note, length, disabled, onNote }: NoteFieldProps) {
     <>
       <div className="note-head">
         <label htmlFor={id}>Note</label>
-        <span id={`${id}-count`} className={isOver ? 'mono is-over' : 'mono'}>
+        <span id={`${id}-count`} className={isOver ? 'tabular is-over' : 'tabular'}>
           {isOver && 'Too long: '}
           {length} / {MAX_NOTE_LENGTH}
         </span>

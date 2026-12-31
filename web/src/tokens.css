@@ -66,7 +66,6 @@
   --radius-xl: 16px;
   --radius-full: 9999px;
   --font-family-sans: Geist, system-ui, "Segoe UI", sans-serif;
-  --font-family-mono: "Geist Mono", ui-monospace, Consolas, monospace;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -147,7 +146,6 @@
   --radius-badge: var(--radius-xs);
   --type-font-ui: var(--font-family-sans);
   --type-font-display: var(--font-family-sans);
-  --type-font-numeric: var(--font-family-mono);
   --type-page-title-size: var(--font-size-2xl);
   --type-page-title-line: var(--font-line-height-heading);
   --type-card-title-size: var(--font-size-md);

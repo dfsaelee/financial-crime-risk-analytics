@@ -1,16 +1,9 @@
-/* Fontsource's own CSS registers "Geist Variable" and "Geist Mono Variable".
-   Register the same files under the family names that tokens.css uses. */
+/* Fontsource's own CSS registers "Geist Variable".
+   Register the same file under the family name that tokens.css uses. */
 @font-face {
   font-family: Geist;
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
   src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Geist Mono';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2') format('woff2');
 }

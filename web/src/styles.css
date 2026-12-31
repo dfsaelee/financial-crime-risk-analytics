@@ -19,11 +19,9 @@ h1,
 h2 {
   margin: 0;
 }
-.mono,
+.tabular,
 .num {
-  font-family: var(--type-font-numeric);
   font-variant-numeric: tabular-nums;
-  font-size: 0.95em;
 }
 .num {
   text-align: right;
@@ -252,7 +250,6 @@ a {
   z-index: 1;
   background: var(--bg-surface-subtle);
   color: var(--text-secondary);
-  font-family: var(--type-font-ui);
   font-size: var(--type-caption-size);
   font-weight: var(--type-weight-medium);
   letter-spacing: 0.04em;
@@ -282,7 +279,6 @@ a {
 .data-table .currency {
   margin-left: var(--spacing-inline);
   color: var(--text-secondary);
-  font-family: var(--type-font-ui);
   font-size: var(--type-caption-size);
 }
 .alert-row {
@@ -393,7 +389,7 @@ a {
   width: 100%;
   color: var(--text-secondary);
 }
-.alert-head .facts .mono {
+.alert-head .facts .tabular {
   color: var(--text-primary);
   font-weight: var(--type-weight-medium);
 }
@@ -464,7 +460,6 @@ a {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-badge);
   color: var(--text-secondary);
-  font-family: var(--type-font-numeric);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
 }
@@ -508,7 +503,6 @@ a {
 }
 .score-figure {
   color: var(--text-primary);
-  font-family: var(--type-font-numeric);
   font-size: var(--type-figure-size);
   line-height: var(--type-figure-line);
   font-weight: var(--type-weight-medium);
@@ -562,7 +556,6 @@ a {
 .indicators .value {
   margin-left: var(--spacing-inline);
   color: var(--text-secondary);
-  font-family: var(--type-font-numeric);
   font-size: var(--type-caption-size);
 }
 .indicators .bar {
@@ -739,11 +732,7 @@ a {
   gap: var(--spacing-inline);
   margin-bottom: var(--spacing-tight);
   color: var(--text-secondary);
-  font-family: var(--type-font-numeric);
   font-size: var(--type-caption-size);
-}
-.history .badge {
-  font-family: var(--type-font-ui);
 }
 .history .note {
   margin: 0;

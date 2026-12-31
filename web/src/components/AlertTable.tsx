@@ -57,8 +57,8 @@ function AlertRow({ alert }: { alert: AlertSummary }) {
           {alert.rank}
         </Link>
       </td>
-      <td className="mono soft">{alert.day}</td>
-      <td className="mono">{alert.timestamp}</td>
+      <td className="tabular soft">{alert.day}</td>
+      <td className="tabular">{alert.timestamp}</td>
       <td className="num">
         {formatMillionths(alert.amount_millionths)}
         <span className="currency">{alert.currency}</span>

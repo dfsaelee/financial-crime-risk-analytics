@@ -60,11 +60,11 @@ function AlertFacts({ alert }: { alert: AlertDetail }) {
       <StatusBadge status={alert.status} />
       <div className="facts">
         <span>
-          Rank <span className="mono">{alert.rank}</span> on{' '}
-          <span className="mono">{alert.day}</span>
+          Rank <span className="tabular">{alert.rank}</span> on{' '}
+          <span className="tabular">{alert.day}</span>
         </span>
         <span>
-          Model score <span className="mono">{formatScore(alert.score)}</span>
+          Model score <span className="tabular">{formatScore(alert.score)}</span>
         </span>
         <span>{alert.format}</span>
       </div>

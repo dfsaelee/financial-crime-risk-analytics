@@ -8,7 +8,7 @@ function AccountText({ value }: { value: string }) {
   return (
     <>
       {bank && <span className="bank">{bank} · </span>}
-      <span className="mono">{account}</span>
+      <span className="tabular">{account}</span>
     </>
   )
 }
@@ -18,7 +18,7 @@ export default function PaymentCard({ alert }: { alert: AlertDetail }) {
     <Card title="Payment">
       <dl className="kv">
         <dt>Time (as recorded)</dt>
-        <dd className="mono">{alert.timestamp}</dd>
+        <dd className="tabular">{alert.timestamp}</dd>
         <dt>Sender</dt>
         <dd>
           <AccountText value={alert.sender} />
@@ -29,17 +29,17 @@ export default function PaymentCard({ alert }: { alert: AlertDetail }) {
         </dd>
         <dt>Paid</dt>
         <dd>
-          <span className="mono">{formatMillionths(alert.amount_millionths)}</span> {alert.currency}
+          <span className="tabular">{formatMillionths(alert.amount_millionths)}</span> {alert.currency}
         </dd>
         <dt>Received</dt>
         <dd>
-          <span className="mono">{formatMillionths(alert.received_millionths)}</span>{' '}
+          <span className="tabular">{formatMillionths(alert.received_millionths)}</span>{' '}
           {alert.receiving_currency}
         </dd>
         <dt>Format</dt>
         <dd>{alert.format}</dd>
         <dt>Source row</dt>
-        <dd className="mono">{alert.row}</dd>
+        <dd className="tabular">{alert.row}</dd>
       </dl>
     </Card>
   )

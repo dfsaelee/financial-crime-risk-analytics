@@ -167,7 +167,7 @@ function DayTable({ days, busy, onReplay }: DayTableProps) {
         <tbody>
           {days.map((day) => (
             <tr key={keyOf(day)}>
-              <th scope="row" className="mono">
+              <th scope="row" className="tabular">
                 {day.day}
               </th>
               <td>{day.dataset}</td>
