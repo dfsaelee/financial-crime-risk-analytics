@@ -78,6 +78,16 @@ test('renders a loading row, then the alerts', async () => {
   expect(lastRequest()).toBe('/api/alerts?limit=50&offset=0')
 })
 
+test('says what the queue holds and that the data is synthetic', async () => {
+  respondWith(1, 1)
+  renderQueue()
+
+  expect(screen.getByText(/^This queue shows the 100 payments a day/)).toHaveTextContent(
+    'All data is synthetic, from the IBM AML dataset.',
+  )
+  await screen.findByText('Showing 1–1 of 1')
+})
+
 test('never shows labels or evaluation results', async () => {
   fetchMock.mockImplementation(async () =>
     Response.json({ items: [{ ...alert(1), is_laundering: 1 }], total: 1 }),

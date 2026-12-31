@@ -119,6 +119,10 @@ export default function QueuePage() {
           Alert queue
         </h1>
         {data && <span className="range">{rangeText(data, offset)}</span>}
+        <p className="lead">
+          This queue shows the 100 payments a day that our model ranked most worth reviewing. All
+          data is synthetic, from the IBM AML dataset.
+        </p>
       </div>
       <Filters
         day={day}

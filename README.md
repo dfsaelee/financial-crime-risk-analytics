@@ -2,7 +2,7 @@
 
 A portfolio project on prioritizing transaction alerts for a bank with limited investigation capacity. It uses IBM's synthetic AML data. A Go API sends each day of payments to a Python model (`flow-v1`), which scores them. The 100 highest-scoring payments are saved as alerts in PostgreSQL, where analysts review them and record decisions. Alerts ask for human review; they are not findings of wrongdoing.
 
-![Alert queue for September 10, 2022, ranked by model score. The top alert is escalated and the others are open.](assets/queue.png)
+![Alert queue for September 11, 2022, ranked by model score. The top three alerts are escalated, reviewed and dismissed; the rest are open.](assets/queue.png)
 
 ## How it works
 
