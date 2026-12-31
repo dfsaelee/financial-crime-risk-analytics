@@ -28,9 +28,9 @@ Limits:
 - All 2,862 non-ACH synthetic positives went unreviewed.
 - 1,000 reviews could reach at most 4.56% of the 21,933 synthetic positives.
 
-The page at `/evaluation` also has the daily results.
+The page at `/evaluation` explains how the model was chosen.
 
-![Evaluation page for flow-v1: 1,000 reviews, 740 synthetic positives found, 74.0% precision and 3.37% recall, followed by the limits and the queue comparison.](assets/evaluation.png)
+![Evaluation page: a short write-up with a table comparing the four queues. flow-v1 found 740 at 74.0% precision and 3.37% recall.](assets/evaluation.png)
 
 ## Requirements
 

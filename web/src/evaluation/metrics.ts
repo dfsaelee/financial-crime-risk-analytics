@@ -84,7 +84,7 @@ function formatRate(rate: number, decimals: number): string {
   return `${tiny ? percent.toPrecision(2) : percent.toFixed(decimals)}%`
 }
 
-/** A dash means no reviews; show it with that text for screen readers. */
+/** A dash means no reviews. */
 export function formatPrecision(rate: number | undefined): string {
   return rate === undefined ? '–' : formatRate(rate, 1)
 }
