@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import evaluate
 import train
 
 HEADER = ('Timestamp,From Bank,Account,To Bank,Account,Amount Received,Receiving Currency,'
@@ -21,6 +22,10 @@ def load(lines, first, last):
         path = Path(folder) / 'payments.csv'
         path.write_text('\n'.join([HEADER, *lines]), encoding='utf-8')
         return train.load_days(path, first, last)
+
+
+def queue(rows):
+    return pd.DataFrame({'row': rows})
 
 
 class TrainingTests(unittest.TestCase):
@@ -47,6 +52,20 @@ class TrainingTests(unittest.TestCase):
         _, extra = train.inputs(day)
         manifest = json.loads((train.PACKAGE / 'manifest.json').read_text(encoding='utf-8'))
         self.assertEqual(list(extra), manifest['features'][-16:])
+
+    def test_alternating_starts_with_the_original_and_skips_duplicates(self):
+        picked = evaluate.alternate(queue([1, 2, 3]), queue([4, 1, 5]))
+        self.assertEqual(picked.row.tolist(), [1, 4, 2, 3, 5])
+
+    def test_alternating_stops_at_100(self):
+        picked = evaluate.alternate(queue(range(100)), queue(range(100, 200)))
+        self.assertEqual(picked.row.tolist(), [row for i in range(50) for row in (i, 100 + i)])
+
+    def test_precision_and_recall(self):
+        labels = pd.Series([1, 0, 1, 1, 0], index=[10, 11, 12, 13, 14])
+        counts = evaluate.count(queue([10, 11]), labels)
+        self.assertEqual(counts, {'found': 1, 'reviewed': 2, 'positives': 3})
+        self.assertEqual(evaluate.rates(**counts), (1 / 2, 1 / 3))
 
 
 if __name__ == '__main__':
