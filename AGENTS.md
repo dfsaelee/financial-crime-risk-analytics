@@ -2,7 +2,7 @@
 
 ## Project overview
 
-This project explores transaction monitoring and investigation workflows using synthetic financial data. The application uses Go for the API and workflow (`cmd/`, `internal/`), PostgreSQL for persistence, React and TypeScript for the interface (`web/`), and Python for model scoring (`scorer/`). The offline experiments behind the model are not in the repository.
+This project explores transaction monitoring and investigation workflows using synthetic financial data. The application uses Go for the API and workflow (`cmd/`, `internal/`), PostgreSQL for persistence, React and TypeScript for the interface (`web/`), and Python for model scoring (`scorer/`). `training/` holds a shorter version of the code that trained and compared the models; the other offline experiments are not in the repository.
 
 The implementation plan may be available at `docs/application-implementation-plan.md`. Both `docs/` and `data/` are Git-ignored and may be missing in another checkout.
 
@@ -42,6 +42,8 @@ cd ..
 ```
 
 Prepared days for the replay page live in Git-ignored `data/replay-days`; `scorer/prepare_days.py` builds them without the label column.
+
+To test the training code, run `python -m unittest discover -s training` from the repository root. It uses made-up rows and needs no dataset.
 
 The evaluation page reads `web/src/evaluation/results.json`, which is generated from frozen results in `docs/`. Don't edit it by hand. From the repository root, rebuild it with `python web/scripts/build_evaluation.py` and test the generator with `python -m unittest discover -s web/scripts`.
 

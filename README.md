@@ -41,7 +41,7 @@ The page at `/evaluation` explains how the model was chosen.
 
 Commands are for PowerShell. Run them from the repository root.
 
-Two files are not in the repository: the trained model (`model.joblib`) and the IBM transaction data. Without them, the evaluation page and most tests work, but you can't score a day. Scoring the example day needs only the model. Preparing other days also needs the data.
+Two files are not in the repository: the trained model (`model.joblib`) and the IBM transaction data. Without them, the evaluation page and most tests work, but you can't score a day. Scoring the example day needs only the model. Preparing other days also needs the data. `training/train.py` can rebuild the model from the data, but the scorer accepts only the original file, whose SHA-256 is in `scorer/flow-v1/manifest.json`.
 
 ## Setup
 
@@ -121,6 +121,7 @@ Open `http://localhost:5173/replay` and choose a day. A completed day can't be s
 go vet ./...
 go test ./...
 python -m unittest discover -s scorer/tests
+python -m unittest discover -s training
 python -m unittest discover -s web/scripts
 cd web
 npm ci
@@ -145,6 +146,7 @@ go test -count=1 ./...
 
 See `AGENTS.md` for the full-day parity test.
 
-## Research experiments
+## Training
 
-The model was chosen through offline experiments on the IBM data ([Kaggle](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml)). The experiment code is not included in this repository.
+[`training/`](training/README.md) has the code that trains `flow-v1` and compares it with the other model queues.
+It needs `HI-Small_Trans.csv`, which is not in the repository.
